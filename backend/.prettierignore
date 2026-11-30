@@ -1,0 +1,6 @@
+node_modules
+coverage
+uploads
+uploads-test
+package-lock.json
+docs/bhet.postman_collection.json

@@ -1,0 +1,56 @@
+# Optional: MySQL 8 (+ phpMyAdmin) in Docker, as an alternative to a local MySQL install.
+#
+#   1. Copy .env.example (repo root) to .env and set both passwords.
+#   2. docker compose up -d                     # MySQL only
+#      docker compose --profile tools up -d     # MySQL + phpMyAdmin on http://localhost:8080
+#   3. Put MYSQL_APP_PASSWORD into DB_PASSWORD in backend/.env and backend/.env.test.
+#
+# Creates the databases `bhet` and `bhet_test` and the user `bhet_app`.
+
+name: bhet
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: bhet-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the root .env file}
+      MYSQL_DATABASE: bhet
+      MYSQL_USER: bhet_app
+      MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:?Set MYSQL_APP_PASSWORD in the root .env file}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "${MYSQL_HOST_PORT:-3306}:3306"
+    volumes:
+      - bhet_mysql_data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  phpmyadmin:
+    image: phpmyadmin:5.2
+    container_name: bhet-phpmyadmin
+    profiles: ["tools"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mysql
+    ports:
+      - "8080:80"
+
+volumes:
+  bhet_mysql_data:

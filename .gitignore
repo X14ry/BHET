@@ -1,0 +1,28 @@
+# Secrets and local config
+.env
+.env.*
+!.env.example
+**/firebase-service-account*.json
+**/serviceAccount*.json
+mobile/android/app/google-services.json
+mobile/ios/Runner/GoogleService-Info.plist
+
+# Node
+node_modules/
+coverage/
+npm-debug.log*
+
+# Runtime uploads
+backend/uploads/
+backend/uploads-test/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Flutter (mobile/.gitignore covers the rest)
+mobile/build/
+mobile/.dart_tool/
