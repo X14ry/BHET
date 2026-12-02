@@ -4,3 +4,5 @@ uploads
 uploads-test
 package-lock.json
 docs/bhet.postman_collection.json
+# Built by admin-web (npm run build)
+public/admin

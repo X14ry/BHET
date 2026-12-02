@@ -280,6 +280,7 @@ bhet/
 │   │   └── create_local_db_user.sql
 │   ├── tests/                    jest + supertest (use the bhet_test database); smoke.md documents the smoke test
 │   └── docs/                     API.md, Postman collection
+├── admin-web/                    web admin panel (React + Vite); `npm run build` → backend/public/admin
 └── mobile/                       Flutter app
     ├── pubspec.yaml  analysis_options.yaml
     ├── lib/
@@ -419,6 +420,10 @@ flutter test
    ```
    **Always pass one of these on a real phone.** Without them the app uses `http://10.0.2.2:4000/api/v1`, which only exists inside the Android emulator (it is the emulator's alias for the host machine). On a phone, every request then waits until it times out. A debug build says so: "Can't reach the BHET server … This build uses http://10.0.2.2:4000, which only works in the Android emulator."
    On the **Android emulator**, a plain `flutter run` is enough.
+
+   **Android Studio / VS Code:** the **Run** button passes the file too, once the run configuration has it. In Android Studio go to *Run → Edit Configurations… → (your Flutter configuration) → Additional run args* and enter `--dart-define-from-file=config/dev.json`. `mobile/.vscode/launch.json` already has it for VS Code.
+
+   **Already installed a build without the address?** There's no need to rebuild. On the "No connection" screen (or the login screen, or *Settings → Server address*) tap **Change server address** and enter the laptop's address, for example `192.168.31.60:4000`. The app checks that the server answers at `/health`, saves the address on the phone and restarts on it. A saved address wins over the one in the build; **Use the built-in address** removes it. The option appears in debug builds and in builds made without an address; release builds made with an address don't show it.
 7. **Check it works:** register a new account. With `NODE_ENV=development` the 6-digit code is shown in the app ("Development build: your code is …") and printed in the backend console. Verify, then log in; a new account goes to the four-step profile setup, then preferences, then Discover. You can also log in straight away as a demo user (`demo01@demo.bhet.test` / `BhetDemo2026`), whose profile is complete, so they land on Discover.
 
 If the app says it can't reach BHET:
@@ -518,6 +523,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 | Clean database | `npm run db:reset` (or `migrate` + `seed` on an empty DB) | 6 migrations applied, 3 seed files, 40 demo users, 7 activities |
 | Server | `npm run dev`, then `curl http://localhost:4000/api/v1/health` | `{"data":{"status":"ok","db":"up"}}` |
 | Smoke test | `npm run smoke` (server running) | `SMOKE TEST PASSED (9 steps)`: register 2 → profiles → mutual like → socket message → meetup proposed + accepted → block → hidden from discovery ([details](backend/tests/smoke.md)) |
+| Admin panel | `cd admin-web && npm install && npm run build` | `✓ built`; `http://localhost:4000/admin/` shows the sign-in page |
 | Mobile packages | `cd mobile && flutter pub get` | resolves |
 | Mobile analyzer | `flutter analyze` | `No issues found!` |
 | Mobile tests | `flutter test` | all pass (live tests are skipped unless enabled, see `mobile/README.md`) |
@@ -559,7 +565,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 
 - **The full demo script has not been walked through on a phone since the redesign.** During the redesign the app was installed and run on a physical Android phone (a Realme RMX3151, over wireless debugging); the latest build (STEP 8, 2026-12-02) installs and opens there. Everything else is verified: the analyzer, 355 widget and unit tests, 418 backend tests (STEP 7), the debug APK build, and the smoke test (last run in Phase 10, before the redesign). Follow [Running on a real Android phone](#running-on-a-real-android-phone) and the [demo script](#5-demo-script-the-5-evaluation-tasks) once before the evaluation.
 - **No eSewa payment has been completed on a phone yet.** The payment flow is tested with a fake eSewa page, and the sandbox was checked from the server side (the form is accepted, the status API answers). Paying for real in the sandbox needs the eSewa test login in the app's payment page; see [Payments: eSewa](#payments-esewa-test-mode-by-default).
-- **Push notifications were not tested end to end**, because no Firebase project is configured. The backend sender is tested with a fake transport, the app side with fakes. Without Firebase, notifications appear only while the app is open or recently used.
+- **Push notifications work, but only one notification has been tried.** Firebase project `bhet-bfe78`: `mobile/android/app/google-services.json` and `backend/firebase-service-account.json` are both in place (both git-ignored), and `FCM_ENABLED=true`. On 2026-12-02 the phone registered its token, a test push was sent (`sent: 1, failed: 0`), and the phone received it. Pushes triggered by real events (a new message, a match, a meetup) have not been checked one by one on the phone. On another machine, put the two Firebase files back, since they are not in git.
 - **iOS** was never built (no Mac). The code is iOS-compatible, and `Info.plist` has the needed texts.
 
 **MVP scope (by design, see the master prompt):**
@@ -568,7 +574,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 - **No email provider.** Verification and reset codes are simulated: printed to the server console and returned as `devOtp` **only** when `NODE_ENV=development`. In production nobody could verify an email until a provider is added (`backend/src/utils/otp.js`).
 - **Payments are eSewa only** (paid activities and wallet top-ups), in eSewa's sandbox by default. There are no cards and no payouts to hosts.
 - **No ads, AI matching, live GPS tracking, calls, photo moderation AI or social login.**
-- **Admin moderation has no screen.** It uses curl only (`docs/API.md` → Admin). Reports are reviewed by a person.
+- **Moderation is manual.** A person reviews reports in the [web admin panel](#moderator-admin-access) (`/admin`); nothing is flagged automatically.
 - **English only.** All strings are in `lib/core/l10n/app_strings.dart`, ready for Nepali.
 
 **Technical limits:**
@@ -627,7 +633,30 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 
 ### Moderator (admin) access
 
-There is no admin screen, and no API that grants the role. Register an account normally, then run `npm run make-admin -- you@example.com`. Its access token now works on `/api/v1/admin/*`; curl examples are in `docs/API.md` → *Admin*.
+No API grants the moderator role. There are two ways to get a moderator, both run in `backend/`:
+
+- **A moderator-only account** (recommended): `npm run create-admin -- admin@bhet.local`. It creates the account with its email already confirmed and no dating profile, so it never appears in Discover. It prints a strong generated password once; add `--password <yours>` to choose one instead. Running it again for the same email sets a new password and ends that account's sessions. This account opens **only the admin panel**: in a browser at `/admin/`, and in the app it goes straight to the admin panel (with Log out at the top) instead of profile setup.
+- **Promote an existing user:** `npm run make-admin -- you@example.com` (`--revoke` removes the role). That person keeps the normal app and also gets **Settings → Moderation → Admin panel**.
+
+The development database has a moderator-only account `admin@bhet.local`, made on 2026-12-02. Its password was handed over separately and isn't written here; run `create-admin` again to set a new one.
+
+**Web admin panel:** open **`http://<server>:4000/admin/`** in any browser (for example `http://localhost:4000/admin/` on the laptop) and sign in with that account's email and password. Other accounts are refused. It has four tabs:
+
+- **Dashboard:** open reports, reports under review, verifications waiting, active and suspended users.
+- **Reports:** newest first, filtered by status. Start review, mark *Action taken* or *Dismiss*, and suspend or reinstate the reported person.
+- **Verifications:** the demo identity checks waiting for review, oldest first. Approve or reject.
+- **Users:** search by email, name or user id, filter by status, and suspend or reinstate.
+
+The panel is a **React** app (React 19, built with Vite) in `admin-web/`. The **Node.js** API server (Express) serves its build at `/admin` from `backend/public/admin`. That build is kept in the repository, so the panel works as soon as the server runs. After changing the panel:
+
+```bash
+cd admin-web
+npm install
+npm run build   # writes backend/public/admin; the running server serves it at once
+npm run dev     # optional: hot reload on http://localhost:5173/admin/ (forwards /api to localhost:4000)
+```
+
+It signs in through `POST /auth/login` and uses only the `/api/v1/admin/*` routes; every action is audited. Moderators can also open it inside the app: **Profile → Settings → Moderation → Admin panel** (shown only to moderator accounts). The routes and curl examples are in `docs/API.md` → *Admin*.
 
 ### Payments: eSewa (test mode by default)
 
@@ -635,6 +664,8 @@ Paid activities and wallet top-ups use **eSewa ePay v2**. Out of the box (`ESEWA
 
 1. In the app: **Activities** → a paid activity (e.g. *Sunset trails*) → **Book a place** → … → **Pay** → **eSewa**, or **Profile** → **Wallet** → **Top up**.
 2. On the eSewa page log in with the sandbox account **9806800001** (also 9806800002–5), password **Nepal@123**, then token **123456**.
+
+   eSewa's sign-in page has a Google reCAPTCHA ("I'm not a robot") check, and **LOGIN** stays disabled until it is ticked. Android WebViews block third-party cookies by default, which stops reCAPTCHA from completing, so the app allows them for the payment page only (`allowThirdPartyCookies` in `esewa_launcher.dart`, 2026-12-02).
 3. eSewa sends you back to the app, the server checks the payment with eSewa's status API, and the booking is confirmed (or the wallet credited).
 
 The phone must reach `PUBLIC_BASE_URL` (eSewa returns the payer there). The server signs the form; the secret key never reaches the app. For real payments set `ESEWA_ENV=live`, `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY` from your eSewa merchant account. Details: `backend/docs/API.md` → *Payments and wallet (eSewa)*.

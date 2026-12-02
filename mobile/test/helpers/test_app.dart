@@ -8,11 +8,13 @@ import 'package:bhet/core/connectivity/connectivity.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/core/utils/sharing.dart';
 import 'package:bhet/core/widgets/network_photo.dart';
+import 'package:bhet/core/widgets/server_address_dialog.dart';
 import 'package:bhet/features/activities/data/repository/esewa_launcher.dart';
 import 'package:bhet/features/activities/presentation/widgets/activity_widgets.dart';
 import 'package:bhet/features/auth/providers/auth_controller.dart';
 import 'package:bhet/features/notifications/providers/notification_providers.dart';
 import 'package:bhet/features/profile/data/repository/photo_picker.dart';
+import 'package:bhet/features/settings/presentation/screens/admin_panel_screen.dart';
 import 'package:bhet/features/profile/data/repository/profile_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +35,7 @@ List<Override> testOverrides(
   TextSharer? sharer,
   TestPlatform? platform,
   PhotoBuilder? photoBuilder,
+  ServerCheck? serverCheck,
 ]) {
   final fakes = platform ?? TestPlatform();
   return [
@@ -60,6 +63,14 @@ List<Override> testOverrides(
     appInForegroundProvider.overrideWithValue(() => fakes.foreground),
     // No WebView and no map tiles in tests.
     esewaLauncherProvider.overrideWithValue(api.esewa ?? FakeEsewaLauncher()),
+    // "Change server address" never reaches a real network in tests.
+    serverCheckProvider.overrideWithValue(serverCheck ?? (_) async => true),
+    adminPanelViewProvider.overrideWithValue(
+      (context, url) => Center(
+        key: const ValueKey('admin-panel-view'),
+        child: Text(url.toString()),
+      ),
+    ),
     venueMapBuilderProvider.overrideWithValue(
       (context, venue) =>
           ColoredBox(key: ValueKey('map:${venue.id}'), color: Colors.green),
@@ -127,6 +138,7 @@ Future<void> pumpApp(
   TextSharer? sharer,
   TestPlatform? platform,
   double textScale = 1.0,
+  ServerCheck? serverCheck,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -136,6 +148,8 @@ Future<void> pumpApp(
         photoPicker,
         sharer,
         platform,
+        null,
+        serverCheck,
       ),
       retry: (retryCount, error) => null,
       child: MediaQuery(

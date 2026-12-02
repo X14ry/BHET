@@ -10,6 +10,13 @@ const verificationSchema = require('../verification/schema');
 
 const router = express.Router();
 
+router.get('/summary', asyncHandler(controller.summary));
+router.get('/users', validate({ query: schema.listUsers }), asyncHandler(controller.listUsers));
+router.get(
+  '/verifications',
+  validate({ query: schema.listVerifications }),
+  asyncHandler(controller.listVerifications),
+);
 router.get(
   '/reports',
   validate({ query: schema.listReports }),

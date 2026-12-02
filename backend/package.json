@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "setup:env": "node scripts/create-env.js",
     "make-admin": "node scripts/make-admin.js",
+    "create-admin": "node scripts/create-admin.js",
     "docs:routes": "node scripts/api-routes.js --write",
     "migrate": "node db/migrate.js",
     "seed": "node db/seed.js",

@@ -11,7 +11,7 @@ module.exports = {
     sourceType: 'script',
   },
   extends: ['eslint:recommended', 'prettier'],
-  ignorePatterns: ['node_modules/', 'coverage/', 'uploads/', 'uploads-test/'],
+  ignorePatterns: ['node_modules/', 'coverage/', 'uploads/', 'uploads-test/', 'public/admin/'],
   rules: {
     strict: ['error', 'global'],
     eqeqeq: ['error', 'always'],

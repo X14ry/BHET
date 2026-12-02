@@ -68,7 +68,75 @@ async function activeConnections(userId, db = pool) {
   return rows;
 }
 
+/** Counts for the admin dashboard. */
+async function summary(db = pool) {
+  const [[row]] = await db.query(
+    `SELECT
+       (SELECT COUNT(*) FROM reports WHERE status = 'OPEN') AS open_reports,
+       (SELECT COUNT(*) FROM reports WHERE status = 'REVIEWING') AS reviewing_reports,
+       (SELECT COUNT(*) FROM identity_verifications WHERE status = 'PENDING') AS pending_verifications,
+       (SELECT COUNT(*) FROM users WHERE status = 'ACTIVE') AS active_users,
+       (SELECT COUNT(*) FROM users WHERE status = 'SUSPENDED') AS suspended_users`,
+  );
+  return row;
+}
+
+/** `%`, `_` and `\` are literal in a search, not wildcards. */
+const likeLiteral = (text) => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** Accounts (never deleted ones), newest first; `q` = email, name or exact id. */
+async function listUsers({ q, status, limit, beforeId }, db = pool) {
+  const where = ["u.status <> 'DELETED'"];
+  const params = [];
+  if (q) {
+    const byId = /^\d+$/.test(q) ? ' OR u.id = ?' : '';
+    where.push(`(u.email LIKE ? OR p.display_name LIKE ?${byId})`);
+    params.push(likeLiteral(q), likeLiteral(q));
+    if (byId) params.push(Number(q));
+  }
+  if (status) {
+    where.push('u.status = ?');
+    params.push(status);
+  }
+  if (beforeId) {
+    where.push('u.id < ?');
+    params.push(beforeId);
+  }
+  params.push(limit);
+  const [rows] = await db.query(
+    `SELECT u.id, u.email, u.role, u.status, u.email_verified, u.created_at, u.last_active_at,
+            p.display_name, COALESCE(iv.status, 'NOT_STARTED') AS verification_status,
+            (SELECT COUNT(*) FROM reports r WHERE r.reported_id = u.id) AS reports_against_user
+     FROM users u
+     LEFT JOIN profiles p ON p.user_id = u.id
+     LEFT JOIN identity_verifications iv ON iv.user_id = u.id
+     WHERE ${where.join(' AND ')}
+     ORDER BY u.id DESC LIMIT ?`,
+    params,
+  );
+  return rows;
+}
+
+/** Verifications in one status; the PENDING queue is oldest first (first come, first served). */
+async function listVerifications({ status, limit }, db = pool) {
+  const order = status === 'PENDING' ? 'iv.submitted_at ASC' : 'iv.reviewed_at DESC';
+  const [rows] = await db.query(
+    `SELECT iv.user_id, iv.status, iv.selfie_done_at, iv.id_document_done_at, iv.submitted_at,
+            iv.reviewed_at, u.email, u.status AS user_status, p.display_name
+     FROM identity_verifications iv
+     JOIN users u ON u.id = iv.user_id AND u.status <> 'DELETED'
+     LEFT JOIN profiles p ON p.user_id = iv.user_id
+     WHERE iv.status = ?
+     ORDER BY ${order}, iv.user_id ASC LIMIT ?`,
+    [status, limit],
+  );
+  return rows;
+}
+
 module.exports = {
+  summary,
+  listUsers,
+  listVerifications,
   listReports,
   findReport,
   setReportStatus,

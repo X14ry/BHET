@@ -5,6 +5,7 @@ import '../network/api_exception.dart';
 import '../theme/spacing.dart';
 import 'bhet_button.dart';
 import 'empty_state.dart';
+import 'server_address_dialog.dart';
 
 /// Something failed: a red icon circle, a title, the server's message and a
 /// "Try again" button. Connection problems get a cloud icon and the title
@@ -87,6 +88,11 @@ class ErrorState extends StatelessWidget {
                   onPressed: onRetry,
                   expand: false,
                 ),
+              ],
+              // Can't reach the server: maybe the app has the wrong address.
+              if (isConnectivity) ...[
+                const SizedBox(height: Spacing.sm),
+                const ChangeServerButton(),
               ],
             ],
           ),

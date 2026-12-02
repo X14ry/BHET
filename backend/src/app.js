@@ -1,6 +1,7 @@
 'use strict';
 
 /** Builds the Express app. No `listen` here so tests can use it with supertest. */
+const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -34,7 +35,14 @@ app.use(
   }),
 );
 
-app.use(helmet());
+app.use(
+  helmet({
+    // The demo runs over plain HTTP on the local network. Helmet's default
+    // `upgrade-insecure-requests` would make browsers fetch the admin panel's
+    // own CSS and JS over HTTPS, which fails there. Everything else stays.
+    contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+  }),
+);
 app.use(cors({ origin: env.CORS_ORIGINS }));
 app.use(express.json({ limit: '100kb' }));
 app.use(hpp());
@@ -57,6 +65,17 @@ if (env.STORAGE_DRIVER === 'local') {
     }),
   );
 }
+
+// The web admin panel: the React build of admin-web/ (npm run build writes it
+// here). It signs in through the API like the app (only ADMIN accounts get in).
+// Never cached, so a new build shows at once.
+app.use(
+  '/admin',
+  express.static(path.join(__dirname, '..', 'public', 'admin'), {
+    dotfiles: 'deny',
+    setHeaders: (res) => res.set('Cache-Control', 'no-store'),
+  }),
+);
 
 app.use('/health', healthRoutes);
 app.use('/api', globalLimiter);

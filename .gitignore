@@ -4,7 +4,7 @@
 !.env.example
 **/firebase-service-account*.json
 **/serviceAccount*.json
-mobile/android/app/google-services.json
+**/google-services.json
 mobile/ios/Runner/GoogleService-Info.plist
 
 # Node

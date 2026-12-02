@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
@@ -9,7 +10,9 @@ import '../../../../core/widgets/bhet_button.dart';
 import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/link_tile.dart';
 import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/server_address_dialog.dart';
 import '../../../auth/presentation/widgets/auth_widgets.dart';
+import '../../../auth/providers/auth_controller.dart';
 import '../../providers/settings_providers.dart';
 
 /// Settings: your account, Privacy & security and the Safety center,
@@ -21,6 +24,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final auth = ref.watch(authControllerProvider);
     final pink = Theme.of(context).colorScheme.primary;
     return EntryPage(
       eyebrow: S.settingsEyebrow,
@@ -94,6 +98,19 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
         ),
+        if (auth is AuthSignedIn && auth.user.isAdmin) ...[
+          const SectionHeader(title: S.sectionModeration),
+          LinkGroup(
+            children: [
+              LinkTile(
+                icon: Icons.admin_panel_settings_outlined,
+                title: S.adminPanel,
+                subtitle: S.adminPanelHint,
+                onTap: () => context.push(AppRoutes.adminPanel),
+              ),
+            ],
+          ),
+        ],
         const SectionHeader(title: S.sectionAbout),
         LinkGroup(
           children: [
@@ -102,6 +119,13 @@ class SettingsScreen extends ConsumerWidget {
               title: S.aboutTitle,
               onTap: () => context.push(AppRoutes.about),
             ),
+            if (AppConfig.canChangeServer)
+              LinkTile(
+                icon: Icons.dns_outlined,
+                title: S.serverAddressTitle,
+                subtitle: AppConfig.serverOrigin,
+                onTap: () => showServerAddressDialog(context),
+              ),
           ],
         ),
         const SizedBox(height: Spacing.lg),

@@ -18,9 +18,12 @@ This document matches the code: the route index below is generated from the Expr
 | POST | `/activities/:id/bookings` | user |
 | GET | `/admin/reports` | admin |
 | PATCH | `/admin/reports/:id` | admin |
+| GET | `/admin/summary` | admin |
+| GET | `/admin/users` | admin |
 | POST | `/admin/users/:id/suspend` | admin |
 | POST | `/admin/users/:id/unsuspend` | admin |
 | PATCH | `/admin/users/:id/verification` | admin |
+| GET | `/admin/verifications` | admin |
 | POST | `/auth/change-password` | user |
 | POST | `/auth/forgot-password` | none |
 | POST | `/auth/login` | none |
@@ -1084,7 +1087,36 @@ Chat partners' apps drop the conversation live, and your sockets are disconnecte
 
 ## Admin (moderation)
 
-Role `ADMIN` only (`403 ADMIN_ONLY` otherwise). The role is re-read on every request. There is no admin UI and no API that grants the role: run `npm run make-admin -- someone@example.com` on the server (`--revoke` removes it). Every action below is audited.
+Role `ADMIN` only (`403 ADMIN_ONLY` otherwise). The role is re-read on every request. No API grants the role. On the server, `npm run create-admin -- admin@bhet.local` creates a moderator-only account (no dating profile; prints a generated password), and `npm run make-admin -- someone@example.com` promotes an existing account (`--revoke` removes it). Every action below is audited; the lists only read.
+
+**Web admin panel:** the server also serves a browser panel at **`/admin`** (for example `http://localhost:4000/admin/`; a React app in `admin-web/`, built into `backend/public/admin`). A moderator signs in with their BHET email and password; the panel uses only the routes below. Admins can also open it from the app (Profile → Settings → Admin panel).
+
+### `GET /admin/summary` (admin)
+
+Counts for the dashboard: `200` → `{ "data": { "reports": { "open": 3, "reviewing": 1 }, "pendingVerifications": 2, "users": { "active": 41, "suspended": 1 } } }`.
+
+### `GET /admin/users?q=&status=&limit=50&before=` (admin)
+
+Accounts newest first (deleted ones are never listed). `q` (optional) matches part of the email or display name, or an exact user id; `%` and `_` are literal. `status` is optional (`ACTIVE`, `SUSPENDED`); `meta.nextBefore` is used for paging. Each user:
+
+```json
+{
+  "userId": 31,
+  "email": "maya@example.test",
+  "displayName": "Maya",
+  "role": "USER",
+  "status": "ACTIVE",
+  "emailVerified": true,
+  "verification": "PENDING",
+  "totalReports": 2,
+  "createdAt": "...",
+  "lastActiveAt": "..."
+}
+```
+
+### `GET /admin/verifications?status=PENDING&limit=50` (admin)
+
+[Demo verifications](#identity-verification-demo) in one status: `PENDING` (the default; oldest first), `VERIFIED` or `REJECTED` (latest review first). Each: `{ "userId", "displayName", "email", "userStatus", "status", "selfieDone", "idDocumentDone", "submittedAt", "reviewedAt" }`.
 
 ### `GET /admin/reports?status=OPEN&limit=50&before=` (admin)
 

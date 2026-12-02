@@ -11,6 +11,7 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/status_banner.dart';
+import '../../../../core/widgets/server_address_dialog.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/auth_forms.dart';
 import '../widgets/auth_widgets.dart';
@@ -115,6 +116,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           onPressed: () => context.go(AppRoutes.ageCheck),
           child: const Text(S.noAccount),
         ),
+        // Debug builds and builds made without an address only.
+        const ChangeServerButton(),
       ],
     );
   }

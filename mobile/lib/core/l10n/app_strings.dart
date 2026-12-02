@@ -465,6 +465,27 @@ abstract final class S {
   static const sectionAccount = 'Account';
   static const sectionPrivacy = 'Privacy';
   static const sectionAbout = 'About';
+  static const sectionModeration = 'Moderation';
+  static const changeServerAddress = 'Change server address';
+  static const serverAddressTitle = 'Server address';
+  static const serverAddressBody =
+      "The BHET server's address on this Wi-Fi: your laptop's IP address "
+      '(ipconfig on Windows) and port, for example 192.168.1.10:4000.';
+  static const serverAddressLabel = 'Address';
+  static const serverAddressInvalid =
+      'Enter an address like 192.168.1.10:4000.';
+  static String serverAddressUnreachable(String address) =>
+      "No BHET server answers at $address. Check the address, that the "
+      'server is running and that the phone is on the same Wi-Fi.';
+  static String serverAddressCurrent(String origin) => 'Now using: $origin';
+  static const serverAddressReset = 'Use the built-in address';
+  static const serverAddressChecking = 'Checking…';
+  static const adminPanel = 'Admin panel';
+  static const adminPanelHint = 'Reports, users and verifications';
+  static const adminOnlyTitle = 'Moderators only';
+  static const adminOnlyBody =
+      'The admin panel is for BHET moderator accounts.';
+  static const adminPanelUnreachable = "Can't open the admin panel";
   static String othersSee(String label) => 'Others now see: $label.';
   static const showingNeighbourhood = 'Others now see your neighbourhood';
   static const showingCityOnly = 'Others now see only your city';

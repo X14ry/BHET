@@ -24,6 +24,7 @@ import '../../features/safety/presentation/screens/report_screen.dart';
 import '../../features/safety/presentation/screens/safety_center_screen.dart';
 import '../../features/safety/presentation/screens/trusted_contacts_screen.dart';
 import '../../features/settings/presentation/screens/about_screen.dart';
+import '../../features/settings/presentation/screens/admin_panel_screen.dart';
 import '../../features/settings/presentation/screens/delete_account_screen.dart';
 import '../../features/settings/presentation/screens/export_data_screen.dart';
 import '../../features/settings/presentation/screens/privacy_security_screen.dart';
@@ -112,6 +113,7 @@ abstract final class AppRoutes {
   static const exportData = '/export-data';
   static const deleteAccount = '/delete-account';
   static const about = '/about';
+  static const adminPanel = '/admin-panel';
   // Full-screen routes (outside the tabs), so they can be opened from any
   // screen, including each other, without stacking the tab shell twice.
   static const blockedUsers = '/blocked-users';
@@ -191,6 +193,11 @@ String? resolveRedirect({
   }
   final isPublic = AppRoutes.public.contains(location);
   if (auth is AuthSignedIn) {
+    // A moderator-only account (made with `npm run create-admin`; no dating
+    // profile) opens only the admin panel.
+    if (auth.user.isAdmin && !auth.profileComplete) {
+      return location == AppRoutes.adminPanel ? null : AppRoutes.adminPanel;
+    }
     final start = auth.profileComplete ? AppRoutes.discover : AppRoutes.setup;
     if (isPublic || location == AppRoutes.splash) return start;
     if (!auth.profileComplete &&
@@ -364,6 +371,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.deleteAccount,
         pageBuilder: (context, state) =>
             BhetTransitions.page(state, const DeleteAccountScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.adminPanel,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const AdminPanelScreen()),
       ),
       GoRoute(
         path: AppRoutes.about,

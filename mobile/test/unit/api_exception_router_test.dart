@@ -135,6 +135,34 @@ void main() {
       }
     });
 
+    test(
+      'a moderator-only account (no profile) opens only the admin panel',
+      () {
+        const moderator = AuthSignedIn(
+          user: AuthUser(
+            id: 9,
+            email: 'admin@bhet.local',
+            role: 'ADMIN',
+            status: 'ACTIVE',
+            emailVerified: true,
+            dateOfBirth: '1990-01-01',
+            age: 36,
+          ),
+          profileComplete: false,
+        );
+        expect(go(AppRoutes.adminPanel, moderator), isNull);
+        for (final page in [
+          AppRoutes.login,
+          AppRoutes.splash,
+          AppRoutes.setup,
+          AppRoutes.discover,
+          AppRoutes.settings,
+        ]) {
+          expect(go(page, moderator), AppRoutes.adminPanel, reason: page);
+        }
+      },
+    );
+
     test('signed in, incomplete profile: everything leads to setup', () {
       expect(go(AppRoutes.login, signedIn), AppRoutes.setup);
       expect(go(AppRoutes.splash, signedIn), AppRoutes.setup);

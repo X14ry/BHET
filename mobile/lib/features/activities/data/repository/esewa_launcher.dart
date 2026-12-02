@@ -3,11 +3,25 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/widgets/status_banner.dart';
 import '../models/activity_models.dart';
+
+/// eSewa's sign-in page has Google reCAPTCHA ("I'm not a robot") in a frame
+/// from google.com. Android WebViews block third-party cookies by default,
+/// and without them the check never completes, so LOGIN stays disabled.
+/// Allowing them for this WebView (the payment page only) fixes that.
+void allowThirdPartyCookies(WebViewController controller) {
+  final cookies = WebViewCookieManager().platform;
+  final platform = controller.platform;
+  if (cookies is AndroidWebViewCookieManager &&
+      platform is AndroidWebViewController) {
+    cookies.setAcceptThirdPartyCookies(platform, true);
+  }
+}
 
 /// How the payer came back from eSewa.
 enum EsewaOutcome { success, failure, closed }
@@ -125,6 +139,7 @@ class _EsewaPaymentPageState extends State<EsewaPaymentPage> {
         ),
       )
       ..loadHtmlString(EsewaPaymentPage.formHtml(widget.checkout));
+    allowThirdPartyCookies(_controller);
   }
 
   void _finish(EsewaReturn result) {

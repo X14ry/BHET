@@ -1,8 +1,9 @@
 'use strict';
 
 /**
- * Minimal moderation (role ADMIN, no admin UI): review reports and suspend
- * or reinstate users. Every action is audited.
+ * Moderation (role ADMIN): review reports, suspend or reinstate users and
+ * review verifications. The web admin panel (React, admin-web/, built into
+ * backend/public/admin and served at /admin) uses these routes. Every action is audited; the lists only read.
  *
  * Suspending: status SUSPENDED, all refresh tokens revoked, live sockets
  * dropped, and the user's chats disappear from their partners' apps. Every
@@ -111,4 +112,48 @@ async function setSuspended(adminId, userId, suspend) {
   return { userId, status: suspend ? 'SUSPENDED' : 'ACTIVE' };
 }
 
-module.exports = { listReports, updateReport, setSuspended };
+async function summary() {
+  const row = await repo.summary();
+  return {
+    reports: { open: Number(row.open_reports), reviewing: Number(row.reviewing_reports) },
+    pendingVerifications: Number(row.pending_verifications),
+    users: { active: Number(row.active_users), suspended: Number(row.suspended_users) },
+  };
+}
+
+async function listUsers({ q, status, limit, before }) {
+  const rows = await repo.listUsers({ q, status, limit: limit + 1, beforeId: before });
+  const page = rows.slice(0, limit);
+  return {
+    users: page.map((row) => ({
+      userId: row.id,
+      email: row.email,
+      displayName: row.display_name,
+      role: row.role,
+      status: row.status,
+      emailVerified: Boolean(row.email_verified),
+      verification: row.verification_status,
+      totalReports: Number(row.reports_against_user),
+      createdAt: row.created_at,
+      lastActiveAt: row.last_active_at,
+    })),
+    nextBefore: rows.length > limit ? page.at(-1).id : null,
+  };
+}
+
+async function listVerifications({ status, limit }) {
+  const rows = await repo.listVerifications({ status, limit });
+  return rows.map((row) => ({
+    userId: row.user_id,
+    displayName: row.display_name,
+    email: row.email,
+    userStatus: row.user_status,
+    status: row.status,
+    selfieDone: row.selfie_done_at !== null,
+    idDocumentDone: row.id_document_done_at !== null,
+    submittedAt: row.submitted_at,
+    reviewedAt: row.reviewed_at,
+  }));
+}
+
+module.exports = { summary, listUsers, listVerifications, listReports, updateReport, setSuspended };
