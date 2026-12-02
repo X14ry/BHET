@@ -3,10 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/screens/change_password_screen.dart';
+import '../../features/activities/presentation/screens/activities_screen.dart';
+import '../../features/activities/presentation/screens/activity_detail_screen.dart';
+import '../../features/activities/presentation/screens/availability_screen.dart';
+import '../../features/activities/presentation/screens/booking_confirmed_screen.dart';
+import '../../features/activities/presentation/screens/booking_detail_screen.dart';
+import '../../features/activities/presentation/screens/booking_flow_screen.dart';
+import '../../features/activities/presentation/screens/my_bookings_screen.dart';
+import '../../features/activities/presentation/screens/wallet_screen.dart';
 import '../../features/chat/presentation/screens/chat_screen.dart';
 import '../../features/meetups/presentation/screens/checkin_screen.dart';
 import '../../features/meetups/presentation/screens/meetup_detail_screen.dart';
 import '../../features/notifications/presentation/screens/notification_settings_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/meetups/presentation/screens/plan_meetup_screen.dart';
 import '../../features/meetups/presentation/screens/plans_screen.dart';
 import '../../features/safety/data/models/safety_models.dart';
@@ -17,7 +26,9 @@ import '../../features/safety/presentation/screens/trusted_contacts_screen.dart'
 import '../../features/settings/presentation/screens/about_screen.dart';
 import '../../features/settings/presentation/screens/delete_account_screen.dart';
 import '../../features/settings/presentation/screens/export_data_screen.dart';
+import '../../features/settings/presentation/screens/privacy_security_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/verification/presentation/screens/verification_screen.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
@@ -32,14 +43,17 @@ import '../../features/connections/presentation/screens/mutual_screen.dart';
 import '../../features/discovery/data/models/discovery_models.dart';
 import '../../features/discovery/presentation/screens/discover_screen.dart';
 import '../../features/discovery/presentation/screens/profile_detail_screen.dart';
+import '../../features/dev/presentation/component_gallery_screen.dart';
 import '../../features/onboarding/presentation/screens/age_gate_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
+import '../../features/onboarding/presentation/screens/ready_screen.dart';
 import '../../features/onboarding/presentation/screens/under_age_screen.dart';
 import '../../features/onboarding/providers/onboarding_controller.dart';
 import '../../features/preferences/presentation/screens/preferences_screen.dart';
 import '../../features/profile/presentation/screens/profile_setup_screen.dart';
 import '../../features/profile/presentation/screens/profile_tab_screen.dart';
 import 'home_shell.dart';
+import '../theme/transitions.dart';
 
 /// Route paths. Query parameters carry small, non-secret values only.
 abstract final class AppRoutes {
@@ -57,6 +71,9 @@ abstract final class AppRoutes {
   static const setup = '/setup';
   static const preferences = '/preferences'; // ?setup=1
 
+  /// "You're ready" after the last setup step.
+  static const ready = '/ready';
+
   /// Tabs (need a complete profile).
   static const discover = '/discover';
   static const discoverProfile = '/discover/profile'; // extra: DiscoveryCard
@@ -71,6 +88,17 @@ abstract final class AppRoutes {
     {'replaces': replaces?.toString()},
   );
   static const plans = '/plans';
+
+  // Activities tab (STEP 7): Explore, Bookings and Plans share the tab.
+  static const activities = '/activities';
+  static const bookings = '/bookings';
+  // Full-screen pages (outside the tabs).
+  static String activity(int id) => '/activity/$id';
+  static String bookActivity(int id) => '/activity/$id/book';
+  static String booking(int id) => '/booking/$id';
+  static String bookingConfirmed(int id) => '/booking/$id/confirmed';
+  static const wallet = '/wallet';
+  static const availability = '/availability';
   static String meetup(int id) => '/meetups/$id';
   static const report = '/report'; // extra: SafetyTarget
   static const safetyCenter = '/safety'; // ?meetup= (help for that plan)
@@ -87,6 +115,9 @@ abstract final class AppRoutes {
   // Full-screen routes (outside the tabs), so they can be opened from any
   // screen, including each other, without stacking the tab shell twice.
   static const blockedUsers = '/blocked-users';
+  static const privacy = '/privacy';
+  static const notifications = '/notifications';
+  static const verification = '/verification';
   static const profile = '/profile';
   static const editProfile = '/profile/edit';
   static const editPreferences = '/profile/preferences';
@@ -94,6 +125,9 @@ abstract final class AppRoutes {
   static const settings = '/profile/settings';
   static String mutual(int connectionId) =>
       '/mutual/$connectionId'; // extra: ConnectionDetail
+
+  /// Component gallery (debug and profile builds only; see [devRoutesEnabled]).
+  static const devComponents = '/dev/components';
 
   /// The signed-in start page (kept for older links).
   static const home = discover;
@@ -120,6 +154,8 @@ abstract final class AppRoutes {
     return [
       discover,
       connections,
+      activities,
+      bookings,
       plans,
       profile,
     ].any((tab) => path == tab || path.startsWith('$tab/'));
@@ -137,13 +173,19 @@ abstract final class AppRoutes {
   }
 }
 
+/// Developer screens exist in debug and profile builds, never in release.
+const devRoutesEnabled = !kReleaseMode;
+
 /// Where a request for [location] should go, given the session. Pure, so
 /// it is unit-tested on its own.
 String? resolveRedirect({
   required String location,
   required AuthState auth,
   required AsyncValue<bool> onboardingSeen,
+  bool allowDevRoutes = devRoutesEnabled,
 }) {
+  // The gallery needs no account, so it opens straight away.
+  if (allowDevRoutes && location == AppRoutes.devComponents) return null;
   if (auth is AuthRestoring || onboardingSeen.isLoading) {
     return location == AppRoutes.splash ? null : AppRoutes.splash;
   }
@@ -184,139 +226,252 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) => const SplashScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const SplashScreen()),
       ),
       GoRoute(
         path: AppRoutes.welcome,
-        builder: (context, state) => const OnboardingScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const OnboardingScreen()),
       ),
       GoRoute(
         path: AppRoutes.ageCheck,
-        builder: (context, state) => const AgeGateScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const AgeGateScreen()),
       ),
       GoRoute(
         path: AppRoutes.underAge,
-        builder: (context, state) => const UnderAgeScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const UnderAgeScreen()),
       ),
       GoRoute(
         path: AppRoutes.register,
-        builder: (context, state) =>
-            RegisterScreen(dateOfBirth: state.uri.queryParameters['dob']),
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          RegisterScreen(dateOfBirth: state.uri.queryParameters['dob']),
+        ),
       ),
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) => LoginScreen(
-          initialEmail: state.uri.queryParameters['email'],
-          notice: state.uri.queryParameters['notice'],
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          LoginScreen(
+            initialEmail: state.uri.queryParameters['email'],
+            notice: state.uri.queryParameters['notice'],
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
-        builder: (context, state) =>
-            VerifyEmailScreen(email: state.uri.queryParameters['email']),
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          VerifyEmailScreen(email: state.uri.queryParameters['email']),
+        ),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const ForgotPasswordScreen()),
       ),
       GoRoute(
         path: AppRoutes.resetPassword,
-        builder: (context, state) =>
-            ResetPasswordScreen(email: state.uri.queryParameters['email']),
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          ResetPasswordScreen(email: state.uri.queryParameters['email']),
+        ),
       ),
       GoRoute(
         path: AppRoutes.setup,
-        builder: (context, state) => const ProfileSetupScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const ProfileSetupScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.ready,
+        pageBuilder: (context, state) =>
+            BhetTransitions.fadeScale(state, const ReadyScreen()),
       ),
       GoRoute(
         path: AppRoutes.preferences,
-        builder: (context, state) =>
-            PreferencesScreen(setup: state.uri.queryParameters['setup'] == '1'),
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          PreferencesScreen(setup: state.uri.queryParameters['setup'] == '1'),
+        ),
       ),
       GoRoute(
         path: '/meetups/:id',
-        builder: (context, state) => MeetupDetailScreen(
-          meetupId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          MeetupDetailScreen(
+            meetupId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+          ),
         ),
       ),
       GoRoute(
         path: '/plan-meetup/:id',
-        builder: (context, state) => PlanMeetupScreen(
-          connectionId: _id(state),
-          replacesPlanId: int.tryParse(
-            state.uri.queryParameters['replaces'] ?? '',
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          PlanMeetupScreen(
+            connectionId: _id(state),
+            replacesPlanId: int.tryParse(
+              state.uri.queryParameters['replaces'] ?? '',
+            ),
           ),
         ),
       ),
       GoRoute(
         path: AppRoutes.report,
-        builder: (context, state) => ReportScreen(
-          target: state.extra is SafetyTarget
-              ? state.extra as SafetyTarget
-              : null,
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          ReportScreen(
+            target: state.extra is SafetyTarget
+                ? state.extra as SafetyTarget
+                : null,
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.safetyCenter,
-        builder: (context, state) => SafetyCenterScreen(
-          helpForMeetupId: int.tryParse(
-            state.uri.queryParameters['meetup'] ?? '',
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          SafetyCenterScreen(
+            helpForMeetupId: int.tryParse(
+              state.uri.queryParameters['meetup'] ?? '',
+            ),
           ),
         ),
       ),
       GoRoute(
         path: '/checkin/:id',
-        builder: (context, state) => CheckinScreen(meetupId: _id(state)),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, CheckinScreen(meetupId: _id(state))),
       ),
       GoRoute(
         path: AppRoutes.trustedContacts,
-        builder: (context, state) => const TrustedContactsScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const TrustedContactsScreen()),
       ),
       GoRoute(
         path: AppRoutes.notificationSettings,
-        builder: (context, state) => const NotificationSettingsScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const NotificationSettingsScreen()),
       ),
       GoRoute(
         path: AppRoutes.exportData,
-        builder: (context, state) => const ExportDataScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const ExportDataScreen()),
       ),
       GoRoute(
         path: AppRoutes.deleteAccount,
-        builder: (context, state) => const DeleteAccountScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const DeleteAccountScreen()),
       ),
       GoRoute(
         path: AppRoutes.about,
-        builder: (context, state) => const AboutScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const AboutScreen()),
       ),
       GoRoute(
         path: AppRoutes.blockedUsers,
-        builder: (context, state) => const BlockedUsersScreen(),
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const BlockedUsersScreen()),
       ),
       GoRoute(
+        path: '/activity/:id',
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          ActivityDetailScreen(activityId: _id(state)),
+        ),
+        routes: [
+          GoRoute(
+            path: 'book',
+            pageBuilder: (context, state) => BhetTransitions.page(
+              state,
+              BookingFlowScreen(activityId: _id(state)),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/booking/:id',
+        pageBuilder: (context, state) => BhetTransitions.page(
+          state,
+          BookingDetailScreen(bookingId: _id(state)),
+        ),
+        routes: [
+          GoRoute(
+            path: 'confirmed',
+            pageBuilder: (context, state) => BhetTransitions.fadeScale(
+              state,
+              BookingConfirmedScreen(bookingId: _id(state)),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.wallet,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const WalletScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.availability,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const AvailabilityScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const NotificationsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.privacy,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const PrivacySecurityScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.verification,
+        pageBuilder: (context, state) =>
+            BhetTransitions.page(state, const VerificationScreen()),
+      ),
+      if (devRoutesEnabled)
+        GoRoute(
+          path: AppRoutes.devComponents,
+          pageBuilder: (context, state) =>
+              BhetTransitions.page(state, const ComponentGalleryScreen()),
+        ),
+      GoRoute(
         path: '/mutual/:id',
-        builder: (context, state) => MutualScreen(
-          connectionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
-          connection: state.extra is ConnectionDetail
-              ? state.extra as ConnectionDetail
-              : null,
+        pageBuilder: (context, state) => BhetTransitions.fadeScale(
+          state,
+          MutualScreen(
+            connectionId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0,
+            connection: state.extra is ConnectionDetail
+                ? state.extra as ConnectionDetail
+                : null,
+          ),
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            HomeShell(navigationShell: navigationShell),
+        pageBuilder: (context, state, navigationShell) => BhetTransitions.page(
+          state,
+          HomeShell(navigationShell: navigationShell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: AppRoutes.discover,
-                builder: (context, state) => const DiscoverScreen(),
+                pageBuilder: (context, state) =>
+                    BhetTransitions.page(state, const DiscoverScreen()),
                 routes: [
                   GoRoute(
                     path: 'profile',
-                    builder: (context, state) => ProfileDetailScreen(
-                      card: state.extra is DiscoveryCard
-                          ? state.extra as DiscoveryCard
-                          : null,
+                    pageBuilder: (context, state) => BhetTransitions.page(
+                      state,
+                      ProfileDetailScreen(
+                        card: state.extra is DiscoveryCard
+                            ? state.extra as DiscoveryCard
+                            : null,
+                      ),
                     ),
                   ),
                 ],
@@ -327,17 +482,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.connections,
-                builder: (context, state) => const ConnectionsScreen(),
+                pageBuilder: (context, state) =>
+                    BhetTransitions.page(state, const ConnectionsScreen()),
                 routes: [
                   GoRoute(
                     path: ':id',
-                    builder: (context, state) =>
-                        ChatScreen(connectionId: _id(state)),
+                    pageBuilder: (context, state) => BhetTransitions.page(
+                      state,
+                      ChatScreen(connectionId: _id(state)),
+                    ),
                     routes: [
                       GoRoute(
                         path: 'profile',
-                        builder: (context, state) =>
-                            ConnectionDetailScreen(connectionId: _id(state)),
+                        pageBuilder: (context, state) => BhetTransitions.page(
+                          state,
+                          ConnectionDetailScreen(connectionId: _id(state)),
+                        ),
                       ),
                     ],
                   ),
@@ -345,11 +505,23 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          // Activities tab: Explore (first, the tab's start), Bookings, Plans.
           StatefulShellBranch(
             routes: [
               GoRoute(
+                path: AppRoutes.activities,
+                pageBuilder: (context, state) =>
+                    BhetTransitions.instant(state, const ActivitiesScreen()),
+              ),
+              GoRoute(
+                path: AppRoutes.bookings,
+                pageBuilder: (context, state) =>
+                    BhetTransitions.instant(state, const MyBookingsScreen()),
+              ),
+              GoRoute(
                 path: AppRoutes.plans,
-                builder: (context, state) => const PlansScreen(),
+                pageBuilder: (context, state) =>
+                    BhetTransitions.instant(state, const PlansScreen()),
               ),
             ],
           ),
@@ -357,24 +529,32 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.profile,
-                builder: (context, state) => const ProfileTabScreen(),
+                pageBuilder: (context, state) =>
+                    BhetTransitions.page(state, const ProfileTabScreen()),
                 routes: [
                   GoRoute(
                     path: 'edit',
-                    builder: (context, state) =>
-                        const ProfileSetupScreen(editing: true),
+                    pageBuilder: (context, state) => BhetTransitions.page(
+                      state,
+                      const ProfileSetupScreen(editing: true),
+                    ),
                   ),
                   GoRoute(
                     path: 'preferences',
-                    builder: (context, state) => const PreferencesScreen(),
+                    pageBuilder: (context, state) =>
+                        BhetTransitions.page(state, const PreferencesScreen()),
                   ),
                   GoRoute(
                     path: 'change-password',
-                    builder: (context, state) => const ChangePasswordScreen(),
+                    pageBuilder: (context, state) => BhetTransitions.page(
+                      state,
+                      const ChangePasswordScreen(),
+                    ),
                   ),
                   GoRoute(
                     path: 'settings',
-                    builder: (context, state) => const SettingsScreen(),
+                    pageBuilder: (context, state) =>
+                        BhetTransitions.page(state, const SettingsScreen()),
                   ),
                 ],
               ),

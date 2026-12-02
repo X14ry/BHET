@@ -5,22 +5,32 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/widgets/bhet_button.dart';
+import '../../../../core/widgets/bhet_logo.dart';
 import '../../providers/onboarding_controller.dart';
+import '../widgets/welcome_hero.dart';
 
-class _Page {
-  const _Page(this.icon, this.title, this.body);
-  final IconData icon;
+class _Slide {
+  const _Slide(this.icon, this.title, this.body, {this.spoken});
+  final IconData? icon;
   final String title;
   final String body;
+
+  /// The title for screen readers, when it differs from what is shown.
+  final String? spoken;
 }
 
-const _pages = [
-  _Page(Icons.diversity_3_outlined, S.onboarding1Title, S.onboarding1Body),
-  _Page(Icons.location_off_outlined, S.onboarding2Title, S.onboarding2Body),
-  _Page(Icons.shield_outlined, S.onboarding3Title, S.onboarding3Body),
+const _slides = [
+  _Slide(null, S.welcomeTitle, S.welcomeBody, spoken: S.welcomeTitleSpoken),
+  _Slide(Icons.diversity_3_rounded, S.onboarding1Title, S.onboarding1Body),
+  _Slide(Icons.location_off_rounded, S.onboarding2Title, S.onboarding2Body),
+  _Slide(Icons.shield_outlined, S.onboarding3Title, S.onboarding3Body),
 ];
 
-/// Three welcome pages: intent, location privacy, safety. Then the 18+ gate.
+/// Welcome (Figma "Welcome"): a full-bleed photo under a dark fade, the
+/// BHET mark, "Meet people. Real people.", then "Get started" and "Log in".
+/// Swiping the text shows the three promises (intent, location privacy,
+/// safety) that used to be separate onboarding pages.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -31,8 +41,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _controller = PageController();
   int _page = 0;
-
-  bool get _isLast => _page == _pages.length - 1;
 
   @override
   void dispose() {
@@ -45,91 +53,154 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (mounted) context.go(route);
   }
 
-  void _next() {
-    if (_isLast) {
-      _finish(AppRoutes.ageCheck);
-    } else {
-      _controller.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(S.appName),
-        actions: [
-          if (!_isLast)
-            TextButton(
-              onPressed: () => _finish(AppRoutes.ageCheck),
-              child: const Text(S.skip),
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const WelcomeHero(),
+          // Dark fade: white text stays readable (AA) on any photo.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x33000000),
+                  Color(0x8C000000),
+                  Color(0xF2000000),
+                ],
+                stops: [0, 0.4, 0.75],
+              ),
             ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: PageView.builder(
-                controller: _controller,
-                itemCount: _pages.length,
-                onPageChanged: (page) => setState(() => _page = page),
-                itemBuilder: (context, index) {
-                  final page = _pages[index];
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(Spacing.lg),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: Spacing.xl),
-                        Icon(
-                          page.icon,
-                          size: 96,
-                          color: theme.colorScheme.primary,
-                        ),
-                        const SizedBox(height: Spacing.lg),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            page.title,
-                            style: theme.textTheme.headlineSmall,
-                            textAlign: TextAlign.center,
+          ),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    Spacing.lg,
+                    Spacing.md,
+                    Spacing.lg,
+                    0,
+                  ),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: BhetWordmark(size: 56),
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _controller,
+                    itemCount: _slides.length,
+                    onPageChanged: (page) => setState(() => _page = page),
+                    itemBuilder: (context, index) =>
+                        _SlideView(slide: _slides[index]),
+                  ),
+                ),
+                _PageDots(count: _slides.length, current: _page),
+                Padding(
+                  padding: const EdgeInsets.all(Spacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      BhetButton.primary(
+                        label: S.getStarted,
+                        onPressed: () => _finish(AppRoutes.ageCheck),
+                      ),
+                      const SizedBox(height: Spacing.sm + 4),
+                      Theme(
+                        // A white outline on the dark photo.
+                        data: theme.copyWith(
+                          outlinedButtonTheme: OutlinedButtonThemeData(
+                            style: theme.outlinedButtonTheme.style?.copyWith(
+                              backgroundColor: const WidgetStatePropertyAll(
+                                Colors.transparent,
+                              ),
+                              foregroundColor: const WidgetStatePropertyAll(
+                                Colors.white,
+                              ),
+                              side: const WidgetStatePropertyAll(
+                                BorderSide(color: Colors.white, width: 1.5),
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: Spacing.md),
-                        Text(
-                          page.body,
-                          style: theme.textTheme.bodyLarge,
-                          textAlign: TextAlign.center,
+                        child: BhetButton.outline(
+                          label: S.logIn,
+                          onPressed: () => _finish(AppRoutes.login),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SlideView extends StatelessWidget {
+  const _SlideView({required this.slide});
+
+  final _Slide slide;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+        child: ConstrainedBox(
+          // Text sits at the bottom, just above the dots, like the design.
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (slide.icon != null) ...[
+                ExcludeSemantics(
+                  child: Container(
+                    padding: const EdgeInsets.all(Spacing.sm + 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
                     ),
-                  );
-                },
-              ),
-            ),
-            _PageDots(count: _pages.length, current: _page),
-            Padding(
-              padding: const EdgeInsets.all(Spacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton(
-                    onPressed: _next,
-                    child: Text(_isLast ? S.getStarted : S.next),
+                    child: Icon(slide.icon, color: Colors.white, size: 32),
                   ),
-                  const SizedBox(height: Spacing.sm),
-                  TextButton(
-                    onPressed: () => _finish(AppRoutes.login),
-                    child: const Text(S.haveAccount),
-                  ),
-                ],
+                ),
+                const SizedBox(height: Spacing.md),
+              ],
+              Semantics(
+                header: true,
+                label: slide.spoken,
+                excludeSemantics: slide.spoken != null,
+                child: Text(
+                  slide.title,
+                  style:
+                      (slide.icon == null
+                              ? theme.textTheme.displaySmall
+                              : theme.textTheme.headlineSmall)
+                          ?.copyWith(color: Colors.white),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: Spacing.sm + 4),
+              Text(
+                slide.body,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ),
+              const SizedBox(height: Spacing.md),
+            ],
+          ),
         ),
       ),
     );
@@ -144,26 +215,30 @@ class _PageDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       label: S.pageOf(current + 1, count),
       excludeSemantics: true,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < count; i++)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.symmetric(horizontal: Spacing.xs),
-              // Size AND colour change, so the current page isn't shown by colour alone.
-              width: i == current ? 24 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: i == current ? scheme.primary : scheme.outlineVariant,
-                borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.lg),
+        child: Row(
+          children: [
+            for (var i = 0; i < count; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.only(right: Spacing.xs + 2),
+                // Size AND colour change, so the current page isn't shown
+                // by colour alone.
+                width: i == current ? 24 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: i == current
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.4),
+                  borderRadius: Radii.pillAll,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

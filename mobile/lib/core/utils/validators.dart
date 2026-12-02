@@ -10,6 +10,19 @@ abstract final class Validators {
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _digit = RegExp(r'\p{Nd}', unicode: true);
   static final _otp = RegExp(r'^\d{6}$');
+  static final _nameAllowed = RegExp(
+    r"^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$",
+    unicode: true,
+  );
+
+  /// Display name: 2-50 characters of letters, numbers, spaces and . ' -
+  /// (backend/src/modules/profile/schema.js).
+  static String? displayName(String? value) {
+    final name = (value ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (name.length < 2 || name.length > 50) return S.displayNameRequired;
+    if (!_nameAllowed.hasMatch(name)) return S.displayNameInvalid;
+    return null;
+  }
 
   static String? email(String? value) {
     final text = value?.trim() ?? '';

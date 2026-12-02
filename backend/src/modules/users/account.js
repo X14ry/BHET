@@ -21,6 +21,11 @@ const hub = require('../../sockets/hub');
 const usersRepo = require('./repo');
 const { toAccountDto } = require('./service');
 const exportRepo = require('./exportRepo');
+const verification = require('../verification/service');
+const notificationFeed = require('../notifications/feed');
+const bookings = require('../activities/bookings');
+const availability = require('../activities/availability');
+const payments = require('../payments/service');
 
 const EXPORT_FORMAT = 'bhet-export-v1';
 
@@ -114,6 +119,11 @@ async function exportData(userId) {
       entityId: a.entity_id,
       createdAt: a.created_at,
     })),
+    identityVerification: verification.toDto(d.verification),
+    notifications: await notificationFeed.forExport(userId),
+    bookings: await bookings.forExport(userId),
+    availability: (await availability.get(userId)).slots,
+    ...(await payments.forExport(userId)),
   };
 }
 

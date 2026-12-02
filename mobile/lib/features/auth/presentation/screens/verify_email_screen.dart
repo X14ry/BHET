@@ -7,6 +7,8 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/entry_page.dart';
+import '../../../../core/widgets/step_progress.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../data/models/auth_models.dart';
 import '../../providers/auth_forms.dart';
@@ -65,44 +67,32 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       );
     }
     final state = ref.watch(verifyEmailFormProvider);
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go(AppRoutes.login)),
-        title: const Text(S.verifyTitle),
-      ),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              S.verifyTitle,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+    return EntryPage(
+      onBack: () => context.go(AppRoutes.login),
+      header: const StepProgress(current: 3, total: 3),
+      title: S.verifyTitle,
+      subtitle: S.verifyBody(email),
+      children: [
+        const DevOtpBanner(),
+        ApiErrorBanner(error: state.error, fieldPaths: const ['otp']),
+        Form(
+          key: _formKey,
+          child: OtpField(
+            controller: _code,
+            validator: Validators.otp,
+            errorText: serverFieldError(state.error, 'otp'),
+            onSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: Spacing.sm),
-          Text(S.verifyBody(email)),
-          const SizedBox(height: Spacing.lg),
-          const DevOtpBanner(),
-          ApiErrorBanner(error: state.error, fieldPaths: const ['otp']),
-          Form(
-            key: _formKey,
-            child: OtpField(
-              controller: _code,
-              validator: Validators.otp,
-              errorText: serverFieldError(state.error, 'otp'),
-              onSubmitted: (_) => _submit(),
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(
-            label: S.verify,
-            onPressed: _submit,
-            isLoading: state.isLoading,
-          ),
-          const SizedBox(height: Spacing.sm),
-          ResendCodeButton(email: email, purpose: OtpPurpose.verifyEmail),
-        ],
-      ),
+        ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(
+          label: S.verify,
+          onPressed: _submit,
+          isLoading: state.isLoading,
+        ),
+        const SizedBox(height: Spacing.sm),
+        ResendCodeButton(email: email, purpose: OtpPurpose.verifyEmail),
+      ],
     );
   }
 }

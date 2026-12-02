@@ -5,15 +5,24 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
-import '../../../../core/widgets/form_widgets.dart';
-import '../../../../core/widgets/status_banner.dart';
+import '../../../../core/widgets/bhet_button.dart';
+import '../../../../core/widgets/bhet_card.dart';
+import '../../../../core/widgets/entry_page.dart';
+import '../../../../core/widgets/link_tile.dart';
+import '../../../../core/widgets/section_header.dart';
+import '../../../../core/widgets/tip_card.dart';
 import '../../../meetups/presentation/widgets/share_plan.dart';
 import '../../../meetups/providers/meetups_providers.dart';
+import '../../../verification/presentation/widgets/verification_link.dart';
 
-/// Safety tips, the emergency number, and where to report or block.
+/// Safety center (Figma "Safety center"): a red "Need help right now?" card
+/// with the emergency numbers, your safety tools (trusted contacts,
+/// identity verification, blocked users), the safety tips and how to
+/// report.
 ///
 /// With [helpForMeetupId] (from "I need help" in a safety check-in) the
-/// emergency number and "Share my plan" for that meetup come first.
+/// title is "Get help", and the help card offers a red "Share my plan" for
+/// that meetup and the trusted contacts.
 class SafetyCenterScreen extends ConsumerWidget {
   const SafetyCenterScreen({super.key, this.helpForMeetupId});
 
@@ -24,72 +33,83 @@ class SafetyCenterScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final meetupId = helpForMeetupId;
     final sharing = ref.watch(planSharerProvider).isLoading;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(meetupId == null ? S.safetyCenter : S.getHelp),
-      ),
-      body: FormPage(
-        children: [
-          if (meetupId != null) ...[
-            Semantics(
-              header: true,
-              child: Text(S.getHelpNow, style: theme.textTheme.headlineSmall),
+    return EntryPage(
+      eyebrow: S.safetyEyebrow,
+      title: meetupId == null ? S.safetyCenter : S.getHelp,
+      subtitle: meetupId == null ? S.safetyCenterIntro : S.getHelpShareBody,
+      children: [
+        TipCard(
+          tone: TipTone.danger,
+          icon: Icons.emergency_outlined,
+          label: meetupId == null ? S.needHelpNow : S.getHelpNow,
+          message: S.emergency,
+          child: meetupId == null
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BhetButton.danger(
+                      label: S.shareMyPlan,
+                      icon: Icons.ios_share_rounded,
+                      isLoading: sharing,
+                      onPressed: () => sharePlan(context, ref, meetupId),
+                    ),
+                    const SizedBox(height: Spacing.sm),
+                    BhetButton.outline(
+                      label: S.trustedContacts,
+                      icon: Icons.contact_phone_outlined,
+                      onPressed: () => context.push(AppRoutes.trustedContacts),
+                    ),
+                  ],
+                ),
+        ),
+        const SectionHeader(title: S.safetyCenterTools),
+        LinkGroup(
+          children: [
+            if (meetupId == null)
+              LinkTile(
+                icon: Icons.contact_phone_outlined,
+                title: S.trustedContacts,
+                subtitle: S.trustedContactsSubtitle,
+                onTap: () => context.push(AppRoutes.trustedContacts),
+              ),
+            const VerificationLink(),
+            LinkTile(
+              icon: Icons.block_rounded,
+              title: S.blockedUsers,
+              onTap: () => context.push(AppRoutes.blockedUsers),
             ),
-            const SizedBox(height: Spacing.sm),
-            const StatusBanner(kind: StatusKind.warning, message: S.emergency),
-            const SizedBox(height: Spacing.md),
-            const Text(S.getHelpShareBody),
-            const SizedBox(height: Spacing.sm),
-            PrimaryButton(
-              label: S.shareMyPlan,
-              isLoading: sharing,
-              onPressed: () => sharePlan(context, ref, meetupId),
-            ),
-            const SizedBox(height: Spacing.sm),
-            OutlinedButton.icon(
-              onPressed: () => context.push(AppRoutes.trustedContacts),
-              icon: const Icon(Icons.contact_phone_outlined),
-              label: const Text(S.trustedContacts),
-            ),
-            const SizedBox(height: Spacing.lg),
-            const Divider(),
-            const SizedBox(height: Spacing.md),
-            Text(S.safetyTips, style: theme.textTheme.titleLarge),
-            const SizedBox(height: Spacing.md),
-          ] else ...[
-            const Text(S.safetyCenterIntro),
-            const SizedBox(height: Spacing.md),
-            const StatusBanner(kind: StatusKind.warning, message: S.emergency),
-            const SizedBox(height: Spacing.md),
           ],
-          for (final (title, body) in S.tips) ...[
-            Semantics(
-              header: true,
-              child: Text(title, style: theme.textTheme.titleMedium),
-            ),
-            const SizedBox(height: Spacing.xs),
-            Text(body),
-            const SizedBox(height: Spacing.md),
-          ],
-          const Divider(),
-          const SizedBox(height: Spacing.sm),
-          const Text(S.howToReport),
-          const SizedBox(height: Spacing.md),
-          if (meetupId == null) ...[
-            OutlinedButton.icon(
-              onPressed: () => context.push(AppRoutes.trustedContacts),
-              icon: const Icon(Icons.contact_phone_outlined),
-              label: const Text(S.trustedContacts),
-            ),
-            const SizedBox(height: Spacing.sm),
-          ],
-          OutlinedButton.icon(
-            onPressed: () => context.push(AppRoutes.blockedUsers),
-            icon: const Icon(Icons.block),
-            label: const Text(S.blockedUsers),
+        ),
+        const SectionHeader(title: S.safetyTips),
+        BhetCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, (title, body)) in S.tips.indexed) ...[
+                if (i > 0) const Divider(height: Spacing.lg),
+                Semantics(
+                  header: true,
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+                const SizedBox(height: Spacing.xs),
+                Text(
+                  body,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Spacing.md),
+        TipCard(
+          icon: Icons.shield_outlined,
+          label: S.report,
+          message: S.howToReport,
+        ),
+      ],
     );
   }
 }

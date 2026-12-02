@@ -5,9 +5,12 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/models/intention.dart';
 import '../../../../core/theme/colors.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/bhet_chip.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/presentation/widgets/auth_widgets.dart';
+import '../../../auth/providers/auth_forms.dart';
 import '../../data/models/profile_models.dart';
 import '../../data/repository/catalog_repository.dart';
 import '../../providers/profile_providers.dart';
@@ -15,11 +18,6 @@ import 'photo_grid.dart';
 
 /// Called after a step was saved on the server.
 typedef StepSaved = void Function(MyProfile me);
-
-final _nameAllowed = RegExp(
-  r"^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} .'-]*$",
-  unicode: true,
-);
 
 /// Step 1: display name, gender, bio.
 class BasicsStep extends ConsumerStatefulWidget {
@@ -40,7 +38,12 @@ class BasicsStep extends ConsumerStatefulWidget {
 
 class _BasicsStepState extends ConsumerState<BasicsStep> {
   final _formKey = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.me.displayName);
+  // A new profile starts with the name typed on "Create your account".
+  late final _name = TextEditingController(
+    text: (widget.me.displayName ?? '').isEmpty
+        ? ref.read(signupNameProvider)
+        : widget.me.displayName,
+  );
   late final _bio = TextEditingController(text: widget.me.bio);
   late String? _gender = widget.me.gender;
 
@@ -49,13 +52,6 @@ class _BasicsStepState extends ConsumerState<BasicsStep> {
     _name.dispose();
     _bio.dispose();
     super.dispose();
-  }
-
-  String? _validateName(String? value) {
-    final name = (value ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (name.length < 2 || name.length > 50) return S.displayNameRequired;
-    if (!_nameAllowed.hasMatch(name)) return S.displayNameInvalid;
-    return null;
   }
 
   Future<void> _save() async {
@@ -94,7 +90,7 @@ class _BasicsStepState extends ConsumerState<BasicsStep> {
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.next,
               maxLength: 50,
-              validator: _validateName,
+              validator: Validators.displayName,
               decoration: InputDecoration(
                 labelText: S.displayName,
                 helperText: S.displayNameHelp,
@@ -238,46 +234,59 @@ class _IntentionOption extends StatelessWidget {
         S.datingDescription,
       ),
     };
+    final scheme = theme.colorScheme;
     return Semantics(
       inMutuallyExclusiveGroup: true,
       checked: selected,
       button: true,
       label: '${intention.label}. $description',
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(Spacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? color : theme.colorScheme.outlineVariant,
-              width: selected ? 3 : 1,
-            ),
-            color: selected ? color.withValues(alpha: 0.1) : null,
+      child: Material(
+        color: selected
+            ? color.withValues(alpha: 0.08)
+            : scheme.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(
+          borderRadius: Radii.cardAll,
+          side: BorderSide(
+            color: selected ? color : scheme.outlineVariant,
+            width: selected ? 2 : 1,
           ),
-          child: Row(
-            children: [
-              Icon(icon, color: color, size: 36),
-              const SizedBox(width: Spacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(intention.label, style: theme.textTheme.titleMedium),
-                    Text(description),
-                  ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(Spacing.md),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: color, size: 28),
                 ),
-              ),
-              // Selection is shown by the icon too, not only by colour.
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                color: color,
-              ),
-            ],
+                const SizedBox(width: Spacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(intention.label, style: theme.textTheme.titleMedium),
+                      Text(description),
+                    ],
+                  ),
+                ),
+                // Selection is shown by the icon too, not only by colour.
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: selected ? color : scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -342,8 +351,6 @@ class _InterestsStepState extends ConsumerState<InterestsStep> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(S.interestsHelp),
-            const SizedBox(height: Spacing.sm),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -363,7 +370,12 @@ class _InterestsStepState extends ConsumerState<InterestsStep> {
             for (final entry in byCategory.entries) ...[
               Semantics(
                 header: true,
-                child: Text(entry.key, style: theme.textTheme.titleSmall),
+                child: Text(
+                  entry.key,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               const SizedBox(height: Spacing.sm),
               Wrap(
@@ -371,8 +383,8 @@ class _InterestsStepState extends ConsumerState<InterestsStep> {
                 runSpacing: Spacing.sm,
                 children: [
                   for (final interest in entry.value)
-                    FilterChip(
-                      label: Text(interest.name),
+                    BhetChip(
+                      label: interest.name,
                       selected: _selected.contains(interest.id),
                       onSelected: (on) => setState(() {
                         if (on && _selected.length >= 10) return;

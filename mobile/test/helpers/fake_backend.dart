@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'fake_api.dart';
+import 'fake_esewa.dart';
 import 'fake_realtime.dart';
 
 /// A small stateful stand-in for the signed-in API (`/me`, `/meta`,
@@ -21,6 +22,10 @@ class FakeBackend {
     _registerRoutes();
     _registerSocialRoutes();
     _registerAccountRoutes();
+    _registerVerificationRoutes();
+    _registerNotificationRoutes();
+    _registerActivityRoutes();
+    api.esewa = esewa;
   }
 
   final FakeApi api = FakeApi();
@@ -305,6 +310,34 @@ class FakeBackend {
   final Set<int> blockedIds = {};
   final List<Map<String, dynamic>> reports = [];
   final List<Map<String, dynamic>> trustedContacts = [];
+
+  // --- STEP 7: activities, bookings, wallet ---------------------------------
+  /// Stands in for the eSewa page; see [esewaConfirms].
+  final FakeEsewaLauncher esewa = FakeEsewaLauncher();
+
+  /// What eSewa's status API says when a payment is verified: true =
+  /// COMPLETE; false = not paid (FAILED after a failure, else PENDING).
+  bool esewaConfirms = true;
+  int walletBalance = 0;
+  final List<Map<String, dynamic>> walletEntries = [];
+  final List<Map<String, dynamic>> bookings = [];
+  final Map<int, Map<String, dynamic>> payments = {};
+  final List<Map<String, dynamic>> availabilitySlots = [];
+  int _nextBookingId = 700;
+  int _nextPaymentId = 800;
+
+  /// The in-app notification list (`/me/notifications`), newest first.
+  final List<Map<String, dynamic>> notifications = [];
+
+  /// Demo identity verification (`/me/verification`).
+  Map<String, dynamic> verification = {
+    'status': 'NOT_STARTED',
+    'selfieDoneAt': null,
+    'idDocumentDoneAt': null,
+    'submittedAt': null,
+    'reviewedAt': null,
+    'demo': true,
+  };
 
   // --- Phase 9 ------------------------------------------------------------------
   /// Push tokens registered for the signed-in user.
@@ -853,6 +886,388 @@ extension on FakeBackend {
         accountDeleted = true;
         deviceTokens.clear();
         return const FakeResponse(204);
+      });
+  }
+}
+
+/// STEP 5: demo identity verification (docs/API.md -> Identity verification).
+extension on FakeBackend {
+  void _registerVerificationRoutes() {
+    FakeResponse current() => FakeResponse.data(Map.of(verification));
+    FakeResponse? locked() {
+      final status = verification['status'];
+      if (status == 'PENDING') {
+        return FakeResponse.error(
+          409,
+          'VERIFICATION_PENDING',
+          'Your verification is being reviewed.',
+        );
+      }
+      if (status == 'VERIFIED') {
+        return FakeResponse.error(
+          409,
+          'ALREADY_VERIFIED',
+          'You are already verified.',
+        );
+      }
+      return null;
+    }
+
+    const now = '2026-12-01T09:00:00.000Z';
+    api
+      ..on('GET', '/me/verification', (_) => current())
+      ..on('POST', '/me/verification/steps/selfie', (_) {
+        final refused = locked();
+        if (refused != null) return refused;
+        verification['selfieDoneAt'] = now;
+        return current();
+      })
+      ..on('POST', '/me/verification/steps/id-document', (_) {
+        final refused = locked();
+        if (refused != null) return refused;
+        verification['idDocumentDoneAt'] = now;
+        return current();
+      })
+      ..on('POST', '/me/verification/submit', (_) {
+        if (verification['status'] == 'PENDING') return current();
+        final refused = locked();
+        if (refused != null) return refused;
+        if (verification['selfieDoneAt'] == null ||
+            verification['idDocumentDoneAt'] == null) {
+          return FakeResponse.error(
+            422,
+            'VERIFICATION_INCOMPLETE',
+            'Finish both steps (selfie and photo ID) before you submit.',
+          );
+        }
+        verification
+          ..['status'] = 'PENDING'
+          ..['submittedAt'] = now;
+        return current();
+      });
+  }
+}
+
+/// STEP 6: the in-app notification list (docs/API.md -> Notifications).
+extension on FakeBackend {
+  void _registerNotificationRoutes() {
+    int unread() => notifications.where((n) => n['read'] != true).length;
+    api
+      ..on(
+        'GET',
+        '/me/notifications',
+        (_) => FakeResponse(200, {
+          'data': [for (final n in notifications) Map.of(n)],
+          'meta': {'unreadCount': unread()},
+        }),
+      )
+      ..on('POST', '/me/notifications/read-all', (_) {
+        final updated = unread();
+        for (final n in notifications) {
+          n['read'] = true;
+        }
+        return FakeResponse.data({'updated': updated, 'unreadCount': 0});
+      });
+  }
+}
+
+/// Test setup for the notification list.
+extension NotificationFakes on FakeBackend {
+  /// Adds a notification (newest first) and its "mark read" route.
+  Map<String, dynamic> addNotification({
+    required int id,
+    String type = 'CHAT_MESSAGE',
+    String title = 'New message',
+    String body = 'Sita sent you a message',
+    int? connectionId,
+    int? meetupId,
+    bool read = false,
+    String createdAt = '2026-11-27T08:00:00.000Z',
+  }) {
+    final item = <String, dynamic>{
+      'id': id,
+      'type': type,
+      'title': title,
+      'body': body,
+      'count': 1,
+      'connectionId': connectionId,
+      'meetupId': meetupId,
+      'meetupStatus': null,
+      'actor': null,
+      'read': read,
+      'readAt': null,
+      'createdAt': createdAt,
+    };
+    notifications.insert(0, item);
+    api.on('PATCH', '/me/notifications/$id/read', (_) {
+      item['read'] = true;
+      return FakeResponse.data({
+        'id': id,
+        'read': true,
+        'unreadCount': notifications.where((n) => n['read'] != true).length,
+      });
+    });
+    return item;
+  }
+}
+
+/// Two activities: a paid one with a map pin and a free one. Their two
+/// sessions are the day after tomorrow and the day after (16:30 local).
+List<Map<String, dynamic>> fakeActivities() {
+  final base = DateTime.now().add(const Duration(days: 2));
+  String at(int plusDays) => DateTime(
+    base.year,
+    base.month,
+    base.day + plusDays,
+    16,
+    30,
+  ).toUtc().toIso8601String();
+  Map<String, dynamic> activity(
+    int id,
+    String title,
+    String category,
+    int price,
+    Map<String, dynamic> venue,
+  ) => {
+    'id': id,
+    'title': title,
+    'summary': '$title with a small group.',
+    'category': category,
+    'hostName': 'BHET Community',
+    'priceNpr': price,
+    'capacity': 10,
+    'durationMinutes': 90,
+    'imageKey': null,
+    'venue': venue,
+    'nextSession': {'startsAt': at(0), 'spotsLeft': 10},
+    'goingCount': 0,
+    'fitsMyTime': false,
+    'description': 'A friendly $title. Easy pace.',
+    'sessions': [
+      {'startsAt': at(0), 'spotsLeft': 10, 'fitsMyTime': false},
+      {'startsAt': at(1), 'spotsLeft': 0, 'fitsMyTime': false},
+    ],
+    'connectionsGoing': <Map<String, dynamic>>[],
+    'myBookings': <Map<String, dynamic>>[],
+  };
+  return [
+    activity(1, 'Sunset trails', 'OUTDOORS', 300, {
+      'id': 1,
+      'name': 'Garden of Dreams',
+      'category': 'PARK',
+      'area': 'Thamel',
+      'city': 'Kathmandu',
+      'publicNote': 'Walled public garden.',
+      'latitude': 27.7142,
+      'longitude': 85.3148,
+    }),
+    activity(2, 'Heritage photo walk', 'CULTURE', 0, {
+      'id': 2,
+      'name': 'Patan Durbar Square',
+      'category': 'OTHER',
+      'area': 'Mangal Bazar',
+      'city': 'Lalitpur',
+      'publicNote': null,
+      'latitude': null,
+      'longitude': null,
+    }),
+  ];
+}
+
+/// STEP 7 (docs/API.md -> Activities and bookings, Payments and wallet).
+extension on FakeBackend {
+  void _registerActivityRoutes() {
+    final activities = fakeActivities();
+    Map<String, dynamic> checkout(Map<String, dynamic> payment) => {
+      'formUrl': 'https://rc-epay.esewa.com.np/api/epay/main/v2/form',
+      'successUrl': 'http://api.test/api/v1/payments/esewa/success',
+      'failureUrl': 'http://api.test/api/v1/payments/esewa/failure',
+      'testMode': true,
+      'fields': {
+        'total_amount': '${payment['amountNpr']}',
+        'transaction_uuid': payment['transactionUuid'],
+        'product_code': 'EPAYTEST',
+        'signature': 'server-signed',
+      },
+    };
+    Map<String, dynamic> newPayment(
+      String purpose,
+      int amount,
+      String method, {
+      int? bookingId,
+    }) {
+      final id = _nextPaymentId++;
+      final payment = <String, dynamic>{
+        'id': id,
+        'purpose': purpose,
+        'bookingId': bookingId,
+        'method': method,
+        'amountNpr': amount,
+        'status': method == 'WALLET' ? 'COMPLETE' : 'PENDING',
+        'transactionUuid': 'BHET-test-$id',
+        'providerRef': null,
+        'completedAt': null,
+        'createdAt': '2026-12-01T09:00:00.000Z',
+      };
+      payments[id] = payment;
+      api.on('POST', '/me/payments/$id/verify', (request) {
+        final body = Map<String, dynamic>.from(request.data as Map? ?? {});
+        if (payment['status'] == 'PENDING') {
+          if (esewaConfirms) {
+            payment
+              ..['status'] = 'COMPLETE'
+              ..['providerRef'] = '0007G36'
+              ..['completedAt'] = '2026-12-01T09:01:00.000Z';
+            if (purpose == 'TOP_UP') {
+              walletBalance += amount;
+              walletEntries.insert(0, {
+                'id': walletEntries.length + 1,
+                'type': 'TOP_UP',
+                'amountNpr': amount,
+                'description': 'Wallet top-up (eSewa)',
+                'bookingId': null,
+                'paymentId': id,
+                'createdAt': '2026-12-01T09:01:00.000Z',
+              });
+            } else {
+              bookings.firstWhere((b) => b['id'] == bookingId)['status'] =
+                  'CONFIRMED';
+            }
+          } else if (body['outcome'] == 'failure') {
+            payment['status'] = 'FAILED';
+            if (bookingId != null) {
+              bookings.firstWhere((b) => b['id'] == bookingId)['status'] =
+                  'CANCELLED';
+            }
+          }
+        }
+        return FakeResponse.data(Map.of(payment));
+      });
+      return payment;
+    }
+
+    Map<String, dynamic> bookingDto(Map<String, dynamic> b) {
+      final payment = payments.values
+          .where((p) => p['bookingId'] == b['id'])
+          .lastOrNull;
+      return {
+        ...b,
+        'payment': payment == null
+            ? null
+            : {
+                'id': payment['id'],
+                'method': payment['method'],
+                'status': payment['status'],
+                'providerRef': payment['providerRef'],
+                'paidAt': payment['completedAt'],
+              },
+        'canCancel':
+            b['status'] == 'CONFIRMED' || b['status'] == 'PENDING_PAYMENT',
+      };
+    }
+
+    for (final a in activities) {
+      final id = a['id'] as int;
+      api
+        ..on('GET', '/activities/$id', (_) => FakeResponse.data(a))
+        ..on('POST', '/activities/$id/bookings', (request) {
+          final body = Map<String, dynamic>.from(request.data as Map);
+          final price = a['priceNpr'] as int;
+          final method = body['method'] as String;
+          if (method == 'WALLET' && walletBalance < price) {
+            return FakeResponse.error(
+              409,
+              'INSUFFICIENT_BALANCE',
+              'Your wallet balance is too low.',
+            );
+          }
+          final bookingId = _nextBookingId++;
+          final booking = <String, dynamic>{
+            'id': bookingId,
+            'reference': 'BH-7K3P9Q',
+            'status': method == 'ESEWA' ? 'PENDING_PAYMENT' : 'CONFIRMED',
+            'startsAt': body['startsAt'],
+            'amountNpr': price,
+            'activity': {
+              'id': id,
+              'title': a['title'],
+              'category': a['category'],
+              'durationMinutes': 90,
+            },
+            'venue': a['venue'],
+            'attendeeName': body['attendeeName'],
+            'contactPhone': body['contactPhone'],
+            'notes': body['notes'],
+            'createdAt': '2026-12-01T09:00:00.000Z',
+          };
+          bookings.add(booking);
+          Map<String, dynamic>? pay;
+          if (method == 'WALLET') {
+            walletBalance -= price;
+            pay = newPayment('BOOKING', price, 'WALLET', bookingId: bookingId);
+          } else if (method == 'ESEWA') {
+            pay = newPayment('BOOKING', price, 'ESEWA', bookingId: bookingId);
+          }
+          api
+            ..on(
+              'GET',
+              '/me/bookings/$bookingId',
+              (_) => FakeResponse.data(bookingDto(booking)),
+            )
+            ..on('POST', '/me/bookings/$bookingId/cancel', (_) {
+              if (booking['status'] == 'CONFIRMED') walletBalance += price;
+              booking['status'] = 'CANCELLED';
+              return FakeResponse.data(bookingDto(booking));
+            });
+          return FakeResponse.data({
+            'booking': bookingDto(booking),
+            'checkout': method == 'ESEWA' ? checkout(pay!) : null,
+          }, status: 201);
+        });
+    }
+    api
+      ..on('GET', '/activities', (request) {
+        final category = request.queryParameters['category'];
+        return FakeResponse.data([
+          for (final a in activities)
+            if (category == null || a['category'] == category) a,
+        ]);
+      })
+      ..on(
+        'GET',
+        '/me/bookings',
+        (_) => FakeResponse.data([for (final b in bookings) bookingDto(b)]),
+      )
+      ..on(
+        'GET',
+        '/me/wallet',
+        (_) => FakeResponse.data({
+          'balanceNpr': walletBalance,
+          'paymentMode': 'TEST',
+          'transactions': walletEntries,
+        }),
+      )
+      ..on('POST', '/me/wallet/top-up', (request) {
+        final amount = (request.data as Map)['amountNpr'] as int;
+        final payment = newPayment('TOP_UP', amount, 'ESEWA');
+        return FakeResponse.data({
+          'payment': payment,
+          'checkout': checkout(payment),
+        }, status: 201);
+      })
+      ..on(
+        'GET',
+        '/me/availability',
+        (_) => FakeResponse.data({'slots': availabilitySlots}),
+      )
+      ..on('PUT', '/me/availability', (request) {
+        availabilitySlots
+          ..clear()
+          ..addAll([
+            for (final slot in (request.data as Map)['slots'] as List)
+              Map<String, dynamic>.from(slot as Map),
+          ]);
+        return FakeResponse.data({'slots': availabilitySlots});
       });
   }
 }

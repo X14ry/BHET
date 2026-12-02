@@ -7,8 +7,9 @@ import '../../../../core/theme/spacing.dart';
 import '../../../../core/widgets/bhet_logo.dart';
 import '../../../../core/widgets/state_views.dart';
 
-/// Shown while the saved session is read at start-up. It continues the
-/// native launch screen (same indigo and logo), so the start feels like
+/// Shown while the saved session is read at start-up: the white BHET mark
+/// and word on the pink gradient (Figma "Splash"). It continues the native
+/// Android launch screen, which uses the same pink, so the start feels like
 /// one step.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -21,38 +22,32 @@ class SplashScreen extends StatelessWidget {
         body: SafeArea(child: ErrorView(message: problem)),
       );
     }
-    final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: AppColors.logoBackground,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Spacing.lg),
-            child: Semantics(
-              label: 'Starting ${S.appName}',
-              liveRegion: true,
-              excludeSemantics: true,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const BhetLogo(size: 120),
-                  const SizedBox(height: Spacing.md),
-                  Text(
-                    S.appName,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: BhetColors.brandGradient),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Spacing.lg),
+              child: Semantics(
+                label: 'Starting ${S.appName}',
+                liveRegion: true,
+                excludeSemantics: true,
+                child: const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    BhetWordmark(size: 120),
+                    SizedBox(height: Spacing.xl),
+                    SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.5,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: Spacing.lg),
-                  const SizedBox.square(
-                    dimension: 28,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 3,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

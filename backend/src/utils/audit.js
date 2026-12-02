@@ -16,6 +16,7 @@ const AUDIT_ACTIONS = Object.freeze({
   SUSPEND: 'SUSPEND',
   UNSUSPEND: 'UNSUSPEND',
   REPORT_STATUS: 'REPORT_STATUS',
+  VERIFICATION_REVIEW: 'VERIFICATION_REVIEW',
 });
 
 async function logAudit({ actorId, action, entity, entityId }, db = pool) {

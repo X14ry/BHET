@@ -49,9 +49,15 @@ void main() {
       // Straight to the form with a date of birth (the age gate has its own tests)
       await goTo(tester, '/register?dob=2000-05-17');
 
+      await tester.enterText(field(S.yourName), 'Asha');
       await tester.enterText(field(S.email), 'asha@example.test');
       await tester.enterText(field(S.password), 'Sunrise2026');
       await tester.enterText(field(S.confirmPassword), 'Sunrise2026');
+      await tester.ensureVisible(find.text(S.agreeGuidelines));
+      await tester.tap(find.text(S.agreeGuidelines));
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, S.createAccount),
+      );
       await tester.tap(find.widgetWithText(FilledButton, S.createAccount));
       await pumpUntilFound(tester, find.byType(VerifyEmailScreen));
 
@@ -66,6 +72,8 @@ void main() {
       await tester.enterText(field(S.code), '482913');
       await tester.tap(find.widgetWithText(FilledButton, S.verify));
       await pumpUntilFound(tester, find.text(S.emailVerified));
+      // Let the page transition finish (both screens have an email field).
+      await tester.pump(const Duration(milliseconds: 400));
       expect(
         tester.widget<TextFormField>(field(S.email)).controller!.text,
         'asha@example.test',
@@ -78,8 +86,47 @@ void main() {
       await pumpUntilFound(tester, find.text(S.stepOf(1, 4)));
       expect(find.text(S.stepBasics), findsOneWidget);
       await pumpUntilFound(tester, find.text(S.displayName));
+      // The name typed at sign-up is already filled in.
+      expect(
+        tester.widget<TextFormField>(field(S.displayName)).controller!.text,
+        'Asha',
+      );
     },
   );
+
+  testWidgets('sign-up needs a name and the community guidelines', (
+    tester,
+  ) async {
+    final api = FakeBackend().api;
+    await pumpApp(
+      tester,
+      api: api,
+      store: MemoryKeyValueStore({'onboarding.seen': 'true'}),
+    );
+    await pumpUntilFound(tester, find.text(S.logInTitle));
+    await goTo(tester, '/register?dob=2000-05-17');
+
+    await tester.enterText(field(S.email), 'asha@example.test');
+    await tester.enterText(field(S.password), 'Sunrise2026');
+    await tester.enterText(field(S.confirmPassword), 'Sunrise2026');
+    final create = find.widgetWithText(FilledButton, S.createAccount);
+    await tester.ensureVisible(create);
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text(S.displayNameRequired), findsOneWidget);
+    expect(find.text(S.agreeGuidelinesRequired), findsOneWidget);
+    expect(api.calls('POST', '/auth/register'), isEmpty);
+
+    // The guidelines can be read before agreeing.
+    await tester.ensureVisible(find.text(S.readGuidelines));
+    await tester.tap(find.text(S.readGuidelines));
+    await tester.pumpAndSettle();
+    expect(find.text(S.guidelinesTitle), findsOneWidget);
+    expect(find.text(S.guidelines.first.$1), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, S.close));
+    await tester.pumpAndSettle();
+    expect(find.text(S.guidelinesTitle), findsNothing);
+  });
 
   testWidgets('login validates locally, then shows server errors', (
     tester,

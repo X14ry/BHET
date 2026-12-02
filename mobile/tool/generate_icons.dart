@@ -1,85 +1,105 @@
-// Draws the BHET mark (two interlocking rings: teal for Friends, pink for
-// Dating, on indigo) and writes the bitmap app icons and launch images.
+// Draws the BHET mark (two interlocking rings, white on the brand pink)
+// into the source images for the app icon and the native splash screen:
 //
 //   cd mobile
-//   dart run tool/generate_icons.dart
+//   dart run tool/generate_icons.dart          # writes assets/branding/*.png
+//   dart run flutter_launcher_icons            # Android + iOS app icons
+//   dart run flutter_native_splash:create      # Android + iOS launch screens
 //
-// Android 8+ uses the vector adaptive icon instead
-// (res/mipmap-anydpi-v26/ic_launcher.xml); these PNGs are for Android 7
-// and for iOS. Same geometry as lib/core/widgets/bhet_logo.dart.
+// The settings for the last two commands are in pubspec.yaml. Same ring
+// geometry as lib/core/widgets/bhet_logo.dart, on the 108-unit adaptive-icon
+// grid (the middle 72 units are always visible).
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-const _indigo = [0x3F, 0x51, 0xB5];
-const _friends = [0x80, 0xCB, 0xC4];
-const _dating = [0xF8, 0xBB, 0xD0];
+/// BhetColors.pink and BhetColors.pinkDeep (the splash gradient).
+const _pink = [0xE8, 0x38, 0x80];
+const _pinkDeep = [0xC2, 0x18, 0x5B];
+const _white = [0xFF, 0xFF, 0xFF];
 
-/// Rings in the adaptive-icon grid (108 x 108 units).
 const _leftCenter = (45.0, 54.0);
 const _rightCenter = (63.0, 54.0);
 const _radius = 15.0;
 const _halfStroke = 3.0;
-
-enum _Background { none, roundedSquare, square }
 
 bool _inRing(double u, double v, (double, double) center) {
   final d = math.sqrt(math.pow(u - center.$1, 2) + math.pow(v - center.$2, 2));
   return (d - _radius).abs() <= _halfStroke;
 }
 
-/// RGBA of one sample at (u, v) in grid units, or null when empty.
-List<int>? _ringColor(double u, double v) {
+/// One colour with straight (not premultiplied) alpha, channels 0-255.
+typedef _Rgba = (List<int> rgb, double alpha);
+
+/// "Source over" compositing of [top] onto [bottom].
+_Rgba _over(_Rgba top, _Rgba bottom) {
+  final (topRgb, ta) = top;
+  final (bottomRgb, ba) = bottom;
+  final a = ta + ba * (1 - ta);
+  if (a == 0) return (const [0, 0, 0], 0);
+  return (
+    [
+      for (var c = 0; c < 3; c++)
+        ((topRgb[c] * ta + bottomRgb[c] * ba * (1 - ta)) / a).round(),
+    ],
+    a,
+  );
+}
+
+enum _Background { none, gradient }
+
+/// The mark at (u, v) in grid units. Where the rings cross, the left ring
+/// is on top in the upper half and the right ring in the lower half (the
+/// interlock). The right ring is [rightAlpha] white, so the crossing reads
+/// even in one colour.
+_Rgba _mark(double u, double v, _Rgba under, {required double rightAlpha}) {
   final left = _inRing(u, v, _leftCenter);
   final right = _inRing(u, v, _rightCenter);
-  // Interlock: the left ring is on top in the upper half.
-  if (left && right) return v < 54 ? _friends : _dating;
-  if (left) return _friends;
-  if (right) return _dating;
-  return null;
+  if (left && (v < 54 || !right)) return _over((_white, 1), under);
+  if (right) return _over((_white, rightAlpha), under);
+  return under;
 }
 
-bool _inRoundedSquare(double x, double y, double radius) {
-  final cx = x.clamp(radius, 1 - radius);
-  final cy = y.clamp(radius, 1 - radius);
-  return math.pow(x - cx, 2) + math.pow(y - cy, 2) <= radius * radius;
-}
-
-/// [scale] > 1 enlarges the rings (the adaptive grid shows only the middle
-/// 72 units; a full bitmap icon can show them bigger).
+/// Renders a [size] x [size] PNG. [scale] > 1 enlarges the mark (a full
+/// bitmap icon has no adaptive-icon mask, so the mark can be bigger).
 Uint8List _render(
   int size, {
   required _Background background,
-  required double scale,
-  bool alpha = true,
+  double scale = 1,
+  double rightAlpha = 0.75,
 }) {
   const samples = 4;
   final pixels = Uint8List(size * size * 4);
   for (var py = 0; py < size; py++) {
     for (var px = 0; px < size; px++) {
+      // Premultiplied sums over the sub-samples (anti-aliasing).
       var r = 0.0, g = 0.0, b = 0.0, a = 0.0;
       for (var sy = 0; sy < samples; sy++) {
         for (var sx = 0; sx < samples; sx++) {
           final x = (px + (sx + 0.5) / samples) / size;
           final y = (py + (sy + 0.5) / samples) / size;
+          final _Rgba under = switch (background) {
+            _Background.none => (const [0, 0, 0], 0),
+            // Top-left to bottom-right, as BhetColors.brandGradient.
+            _Background.gradient => (
+              [
+                for (var c = 0; c < 3; c++)
+                  (_pink[c] + (_pinkDeep[c] - _pink[c]) * (x + y) / 2).round(),
+              ],
+              1,
+            ),
+          };
           final u = 54 + (x - 0.5) * 108 / scale;
           final v = 54 + (y - 0.5) * 108 / scale;
-          final inBackground = switch (background) {
-            _Background.none => false,
-            _Background.square => true,
-            _Background.roundedSquare => _inRoundedSquare(x, y, 0.2),
-          };
-          final color = _ringColor(u, v) ?? (inBackground ? _indigo : null);
-          if (color == null) continue;
-          r += color[0];
-          g += color[1];
-          b += color[2];
-          a += 1;
+          final (rgb, alpha) = _mark(u, v, under, rightAlpha: rightAlpha);
+          r += rgb[0] * alpha;
+          g += rgb[1] * alpha;
+          b += rgb[2] * alpha;
+          a += alpha;
         }
       }
       final i = (py * size + px) * 4;
       if (a > 0) {
-        // Colours are averaged over covered samples; coverage is alpha.
         pixels[i] = (r / a).round();
         pixels[i + 1] = (g / a).round();
         pixels[i + 2] = (b / a).round();
@@ -87,7 +107,7 @@ Uint8List _render(
       pixels[i + 3] = (a / (samples * samples) * 255).round();
     }
   }
-  return _png(size, pixels, alpha: alpha);
+  return _png(size, pixels, alpha: background == _Background.none);
 }
 
 // --- Minimal PNG encoder (8-bit RGBA or RGB, no interlace) ---------------------
@@ -120,21 +140,14 @@ List<int> _chunk(String type, List<int> data) {
   return [..._uint32(data.length), ...typed, ..._uint32(_crc(typed))];
 }
 
+/// [alpha] false writes an opaque RGB image (iOS icons may not have alpha).
 Uint8List _png(int size, Uint8List rgba, {required bool alpha}) {
   final raw = BytesBuilder();
   for (var y = 0; y < size; y++) {
     raw.addByte(0); // filter: none
     for (var x = 0; x < size; x++) {
       final i = (y * size + x) * 4;
-      if (alpha) {
-        raw.add(rgba.sublist(i, i + 4));
-      } else {
-        // Opaque icons (iOS): blend onto indigo where not fully covered.
-        final a = rgba[i + 3] / 255;
-        for (var c = 0; c < 3; c++) {
-          raw.addByte((rgba[i + c] * a + _indigo[c] * (1 - a)).round());
-        }
-      }
+      raw.add(rgba.sublist(i, i + (alpha ? 4 : 3)));
     }
   }
   final header = [
@@ -167,47 +180,36 @@ void main() {
     exitCode = 64;
     return;
   }
+  const dir = 'assets/branding';
 
-  // Android 7 launcher icons (Android 8+ use the vector adaptive icon).
-  const android = {
-    'mdpi': 48,
-    'hdpi': 72,
-    'xhdpi': 96,
-    'xxhdpi': 144,
-    'xxxhdpi': 192,
-  };
-  for (final MapEntry(key: density, value: size) in android.entries) {
-    _write(
-      'android/app/src/main/res/mipmap-$density/ic_launcher.png',
-      _render(size, background: _Background.roundedSquare, scale: 1.3),
-    );
-  }
+  // Full icon (iOS, and Android 7 and older): white mark on the pink
+  // gradient, opaque, a little larger because nothing masks it.
+  _write(
+    '$dir/app_icon.png',
+    _render(1024, background: _Background.gradient, scale: 1.3),
+  );
 
-  // iOS app icons: opaque squares (iOS rounds the corners itself), one per
-  // file listed in AppIcon.appiconset.
-  final iconSet = Directory('ios/Runner/Assets.xcassets/AppIcon.appiconset');
-  final iconName = RegExp(r'^Icon-App-([\d.]+)x[\d.]+@(\d)x\.png$');
-  for (final file in iconSet.listSync().whereType<File>()) {
-    final name = file.uri.pathSegments.last;
-    final match = iconName.firstMatch(name);
-    if (match == null) continue;
-    final size = (double.parse(match[1]!) * int.parse(match[2]!)).round();
-    _write(
-      file.path,
-      _render(size, background: _Background.square, scale: 1.3, alpha: false),
-    );
-  }
+  // Android 8+ adaptive icon: the mark alone on the 108-unit grid (the
+  // background is the pink colour set in pubspec.yaml).
+  _write(
+    '$dir/app_icon_foreground.png',
+    _render(1024, background: _Background.none),
+  );
 
-  // iOS launch screen logo (transparent, on the indigo storyboard).
-  const launch = {
-    'LaunchImage.png': 120,
-    'LaunchImage@2x.png': 240,
-    'LaunchImage@3x.png': 360,
-  };
-  for (final MapEntry(key: name, value: size) in launch.entries) {
-    _write(
-      'ios/Runner/Assets.xcassets/LaunchImage.imageset/$name',
-      _render(size, background: _Background.none, scale: 1.8),
-    );
-  }
+  // Android 13+ themed icon: one colour; the system tints it.
+  _write(
+    '$dir/app_icon_monochrome.png',
+    _render(1024, background: _Background.none, rightAlpha: 1),
+  );
+
+  // Launch screen before Android 12 and on iOS: drawn at 4x, so 640 px is
+  // 160 dp, the size the old hand-written launch screen used.
+  _write('$dir/splash.png', _render(640, background: _Background.none));
+
+  // Android 12+ splash icon: 1152 px with the mark inside the middle
+  // 768 px circle (the mark spans 576 px).
+  _write(
+    '$dir/splash_android12.png',
+    _render(1152, background: _Background.none),
+  );
 }

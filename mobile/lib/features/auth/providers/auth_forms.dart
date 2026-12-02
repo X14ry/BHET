@@ -147,3 +147,17 @@ class DevOtpHint extends Notifier<String?> {
 final devOtpHintProvider = NotifierProvider<DevOtpHint, String?>(
   DevOtpHint.new,
 );
+
+/// The first name typed on "Create your account". The server only takes it
+/// with the profile, so it is kept here (in memory, this app session) and
+/// fills in the name on the first setup step.
+class SignupName extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? name) => state = name;
+}
+
+final signupNameProvider = NotifierProvider<SignupName, String?>(
+  SignupName.new,
+);

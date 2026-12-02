@@ -12,6 +12,7 @@
 const logger = require('../../config/logger');
 const hub = require('../../sockets/hub');
 const notifications = require('../notifications/push');
+const feed = require('../notifications/feed');
 const repo = require('./repo');
 
 const CHECKIN_DELAY_MINUTES = 60;
@@ -29,6 +30,7 @@ async function runCheckinSweep() {
       meetupId: plan.id,
       connectionId: plan.connection_id,
     });
+    await feed.recordCheckin({ meetupId: plan.id, connectionId: plan.connection_id, userIds });
     notifications.safetyCheckin({ meetupId: plan.id, userIds });
     sent += 1;
   }

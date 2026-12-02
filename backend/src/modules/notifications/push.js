@@ -13,6 +13,7 @@
 const { pool } = require('../../config/db');
 const logger = require('../../config/logger');
 const push = require('../../services/push');
+const { textFor } = require('./texts');
 
 function background(label, work) {
   if (!push.isEnabled()) return Promise.resolve();
@@ -29,8 +30,7 @@ async function displayName(userId) {
 function newMessage({ connectionId, senderId, recipientId }) {
   return background('newMessage', async () => {
     await push.sendToUsers([recipientId], {
-      title: 'New message',
-      body: `${await displayName(senderId)} sent you a message`,
+      ...textFor({ type: 'CHAT_MESSAGE', name: await displayName(senderId) }),
       data: { type: 'CHAT_MESSAGE', connectionId },
     });
   });
@@ -41,27 +41,17 @@ function newConnection({ connectionId, userIds }) {
     for (const userId of userIds) {
       const other = userIds.find((id) => id !== userId);
       await push.sendToUsers([userId], {
-        title: "It's mutual!",
-        body: `You and ${await displayName(other)} are now connected`,
+        ...textFor({ type: 'NEW_CONNECTION', name: await displayName(other) }),
         data: { type: 'NEW_CONNECTION', connectionId },
       });
     }
   });
 }
 
-const MEETUP_TEXT = {
-  PROPOSED: 'proposed a meetup',
-  ACCEPTED: 'accepted your meetup plan',
-  DECLINED: 'declined the meetup plan',
-  CANCELLED: 'cancelled the meetup plan',
-  COMPLETED: 'marked the meetup as completed',
-};
-
 function meetupUpdate({ meetupId, connectionId, status, actorId, recipientId }) {
   return background('meetupUpdate', async () => {
     await push.sendToUsers([recipientId], {
-      title: 'Meetup plan',
-      body: `${await displayName(actorId)} ${MEETUP_TEXT[status]}`,
+      ...textFor({ type: 'MEETUP', name: await displayName(actorId), meetupStatus: status }),
       data: { type: 'MEETUP', meetupId, connectionId, status },
     });
   });
@@ -70,8 +60,7 @@ function meetupUpdate({ meetupId, connectionId, status, actorId, recipientId }) 
 function safetyCheckin({ meetupId, userIds }) {
   return background('safetyCheckin', async () => {
     await push.sendToUsers(userIds, {
-      title: 'Are you safe?',
-      body: 'How did your meetup go? Tap to mark it completed or get help.',
+      ...textFor({ type: 'SAFETY_CHECKIN' }),
       data: { type: 'SAFETY_CHECKIN', meetupId },
     });
   });

@@ -26,7 +26,7 @@ class AboutScreen extends StatelessWidget {
                 color: AppColors.logoBackground,
                 borderRadius: BorderRadius.circular(24),
               ),
-              child: const BhetLogo(size: 88),
+              child: const BhetLogo(size: 88, color: Colors.white),
             ),
           ),
           const SizedBox(height: Spacing.md),

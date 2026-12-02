@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/connections/providers/connections_providers.dart';
+import '../../features/meetups/presentation/widgets/plan_picker_sheet.dart';
 import '../l10n/app_strings.dart';
 import '../realtime/realtime_providers.dart';
+import '../widgets/bhet_bottom_nav.dart';
 
-/// Bottom navigation for the signed-in app. Each tab keeps its own history.
-/// Being here keeps the live connection open and the unread count current.
+/// The signed-in app's bottom bar (Figma): Discover, Chats | pink "Plan to
+/// meet" | Activities (Explore, Bookings, Plans), Profile. Each tab keeps its own history; tapping the
+/// open tab goes back to its start. Being here keeps the live connection
+/// open and the unread count current.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.navigationShell});
 
@@ -19,42 +23,40 @@ class HomeShell extends ConsumerWidget {
     final unread = ref.watch(totalUnreadProvider);
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) => navigationShell.goBranch(
+      bottomNavigationBar: BhetBottomNav(
+        currentIndex: navigationShell.currentIndex,
+        onSelected: (index) => navigationShell.goBranch(
           index,
           initialLocation: index == navigationShell.currentIndex,
         ),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
+        centerAction: BhetNavAction(
+          icon: Icons.add_rounded,
+          label: S.planToMeet,
+          onPressed: () => showPlanPicker(context),
+        ),
+        items: [
+          const BhetNavItem(
+            icon: Icons.explore_outlined,
+            activeIcon: Icons.explore_rounded,
             label: S.tabDiscover,
           ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text('$unread'),
-              child: const Icon(Icons.people_outline),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: unread > 0,
-              label: Text('$unread'),
-              child: const Icon(Icons.people),
-            ),
+          BhetNavItem(
+            icon: Icons.chat_bubble_outline_rounded,
+            activeIcon: Icons.chat_bubble_rounded,
             label: S.tabConnections,
+            badgeCount: unread,
             tooltip: unread > 0
                 ? '${S.tabConnections}, ${S.unread(unread)}'
                 : null,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event),
-            label: S.tabPlans,
+          const BhetNavItem(
+            icon: Icons.local_activity_outlined,
+            activeIcon: Icons.local_activity_rounded,
+            label: S.tabActivities,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+          const BhetNavItem(
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
             label: S.tabProfile,
           ),
         ],

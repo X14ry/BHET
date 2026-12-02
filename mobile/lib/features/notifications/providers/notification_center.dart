@@ -11,6 +11,7 @@ import '../../auth/providers/auth_controller.dart';
 import '../data/models/notification_alert.dart';
 import '../data/models/notification_preferences.dart';
 import '../data/repository/push_service.dart';
+import 'notification_feed_providers.dart';
 import 'notification_providers.dart';
 
 /// Decides when the app shows a notification or the "Are you safe?"
@@ -193,8 +194,12 @@ final realtimeAlertsProvider = Provider<void>((ref) {
   final client = ref.watch(realtimeClientProvider);
   final myId = ref.watch(sessionUserIdProvider);
   final center = ref.watch(notificationCenterProvider);
-  final subscription = client.events.listen(
-    (event) => center.onRealtimeEvent(event, myId),
-  );
+  final subscription = client.events.listen((event) {
+    center.onRealtimeEvent(event, myId);
+    // Keep the Notifications list and its badges current.
+    if (refreshesNotifications(event, myId)) {
+      ref.invalidate(notificationFeedProvider);
+    }
+  });
   ref.onDispose(subscription.cancel);
 });

@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/status_banner.dart';
+import '../../../../core/widgets/step_progress.dart';
 import '../../../auth/presentation/widgets/auth_widgets.dart';
 import '../../data/models/profile_models.dart';
 import '../../providers/profile_providers.dart';
@@ -26,6 +28,14 @@ class ProfileSetupScreen extends ConsumerStatefulWidget {
     S.stepIntention,
     S.stepInterests,
     S.stepPhotosArea,
+  ];
+
+  /// The grey line under each step's title.
+  static const stepBodies = [
+    S.stepBasicsBody,
+    S.stepIntentionBody,
+    S.stepInterestsBody,
+    S.stepPhotosAreaBody,
   ];
 
   /// Index of the step that fixes the first missing field.
@@ -79,107 +89,91 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meControllerProvider);
-    final theme = Theme.of(context);
-    return Scaffold(
+    final barTitle = widget.editing ? S.editProfileTitle : S.setupTitle;
+    final actions = [
+      // Someone who stops halfway through setup can still sign out.
+      if (!widget.editing)
+        TextButton(
+          onPressed: () => confirmLogout(context, ref),
+          child: const Text(S.logOut),
+        ),
+    ];
+    Widget plain(Widget body) => Scaffold(
       appBar: AppBar(
-        title: Text(widget.editing ? S.editProfileTitle : S.setupTitle),
+        title: Text(barTitle),
         automaticallyImplyLeading: widget.editing,
-        actions: [
-          // Someone who stops halfway through setup can still sign out.
-          if (!widget.editing)
-            TextButton(
-              onPressed: () => confirmLogout(context, ref),
-              child: const Text(S.logOut),
-            ),
-        ],
+        actions: actions,
       ),
-      body: me.when(
-        loading: () => const LoadingView(),
-        error: (error, _) => ErrorView.from(
+      body: body,
+    );
+    return me.when(
+      loading: () => plain(const LoadingView()),
+      error: (error, _) => plain(
+        ErrorView.from(
           error,
           onRetry: () => ref.invalidate(meControllerProvider),
         ),
-        data: (profile) {
-          final step = _step ??= widget.editing
-              ? 0
-              : ProfileSetupScreen.firstMissingStep(profile.missing);
-          final total = ProfileSetupScreen.steps.length;
-          final last = step == total - 1;
-          final action = widget.editing ? S.save : (last ? S.finish : S.next);
-          final body = switch (step) {
-            0 => BasicsStep(
-              key: const ValueKey(0),
-              me: profile,
-              onSaved: _onSaved,
-              actionLabel: action,
-            ),
-            1 => IntentionStep(
-              key: const ValueKey(1),
-              me: profile,
-              onSaved: _onSaved,
-              actionLabel: action,
-            ),
-            2 => InterestsStep(
-              key: const ValueKey(2),
-              me: profile,
-              onSaved: _onSaved,
-              actionLabel: action,
-            ),
-            _ => PhotosAreaStep(
-              key: const ValueKey(3),
-              me: profile,
-              onSaved: _onSaved,
-              actionLabel: action,
-            ),
-          };
-          return FormPage(
-            children: [
-              Semantics(
-                label:
-                    '${S.stepOf(step + 1, total)}: ${ProfileSetupScreen.steps[step]}',
-                excludeSemantics: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      S.stepOf(step + 1, total),
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: Spacing.xs),
-                    LinearProgressIndicator(
-                      value: (step + 1) / total,
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    const SizedBox(height: Spacing.md),
-                    Text(
-                      ProfileSetupScreen.steps[step],
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                  ],
+      ),
+      data: (profile) {
+        final step = _step ??= widget.editing
+            ? 0
+            : ProfileSetupScreen.firstMissingStep(profile.missing);
+        final total = ProfileSetupScreen.steps.length;
+        final last = step == total - 1;
+        final action = widget.editing ? S.save : (last ? S.finish : S.next);
+        final body = switch (step) {
+          0 => BasicsStep(
+            key: const ValueKey(0),
+            me: profile,
+            onSaved: _onSaved,
+            actionLabel: action,
+          ),
+          1 => IntentionStep(
+            key: const ValueKey(1),
+            me: profile,
+            onSaved: _onSaved,
+            actionLabel: action,
+          ),
+          2 => InterestsStep(
+            key: const ValueKey(2),
+            me: profile,
+            onSaved: _onSaved,
+            actionLabel: action,
+          ),
+          _ => PhotosAreaStep(
+            key: const ValueKey(3),
+            me: profile,
+            onSaved: _onSaved,
+            actionLabel: action,
+          ),
+        };
+        return EntryPage(
+          barTitle: barTitle,
+          showBack: widget.editing,
+          actions: actions,
+          header: StepProgress(current: step + 1, total: total),
+          title: ProfileSetupScreen.steps[step],
+          subtitle: ProfileSetupScreen.stepBodies[step],
+          children: [
+            if (_incompleteNotice)
+              const Padding(
+                padding: EdgeInsets.only(bottom: Spacing.md),
+                child: StatusBanner(
+                  kind: StatusKind.warning,
+                  message: S.profileHidden,
                 ),
               ),
-              const SizedBox(height: Spacing.md),
-              if (_incompleteNotice)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: Spacing.md),
-                  child: StatusBanner(
-                    kind: StatusKind.warning,
-                    message: S.profileHidden,
-                  ),
-                ),
-              body,
-              if (step > 0) ...[
-                const SizedBox(height: Spacing.sm),
-                TextButton(
-                  onPressed: () => setState(() => _step = step - 1),
-                  child: const Text(S.back),
-                ),
-              ],
+            body,
+            if (step > 0) ...[
+              const SizedBox(height: Spacing.sm),
+              TextButton(
+                onPressed: () => setState(() => _step = step - 1),
+                child: const Text(S.back),
+              ),
             ],
-          );
-        },
-      ),
+          ],
+        );
+      },
     );
   }
 }

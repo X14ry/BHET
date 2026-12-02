@@ -1,6 +1,7 @@
 import 'package:bhet/core/l10n/app_strings.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/features/discovery/presentation/screens/discover_screen.dart';
+import 'package:bhet/features/onboarding/presentation/screens/ready_screen.dart';
 import 'package:bhet/features/preferences/presentation/screens/preferences_screen.dart';
 import 'package:bhet/features/profile/data/repository/photo_picker.dart';
 import 'package:dio/dio.dart';
@@ -45,7 +46,7 @@ Future<void> pumpSignedIn(
 
 void main() {
   testWidgets('a new user goes through all four steps, then preferences, '
-      'then Discover', (tester) async {
+      "then You're ready, then Discover", (tester) async {
     final backend = FakeBackend();
     final picker = FakePhotoPicker();
     final api = backend.api;
@@ -117,12 +118,12 @@ void main() {
       'showArea': true,
     });
 
-    // Complete: the preferences step, then discovery.
+    // Complete: the preferences step, "You're ready", then discovery.
     expect(find.byType(PreferencesScreen), findsOneWidget);
     expect(find.text(S.preferencesSetupBody), findsOneWidget);
     await tapVisible(
       tester,
-      find.widgetWithText(FilledButton, S.startDiscovering),
+      find.widgetWithText(FilledButton, S.continueLabel),
     );
     expect(api.calls('PUT', '/me/preferences').single.data, {
       'intentionFilter': 'FRIENDS', // defaults to the user's own intention
@@ -131,6 +132,13 @@ void main() {
       'maxDistanceKm': null,
       'showGender': null,
     });
+    expect(find.byType(ReadyScreen), findsOneWidget);
+    expect(find.text(S.readyTitle), findsOneWidget);
+    expect(find.bySemanticsLabel('Profile complete'), findsOneWidget);
+    await tapVisible(
+      tester,
+      find.widgetWithText(FilledButton, S.startDiscovering),
+    );
     expect(find.byType(DiscoverScreen), findsOneWidget);
     expect(api.calls('GET', '/discovery'), isNotEmpty);
   });

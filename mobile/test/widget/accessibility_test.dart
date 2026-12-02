@@ -153,6 +153,15 @@ void main() {
       '/meetups/900',
       '/plan-meetup/500',
       '/safety',
+      '/privacy',
+      '/verification',
+      '/notifications',
+      '/activities',
+      '/bookings',
+      '/activity/1',
+      '/activity/1/book',
+      '/wallet',
+      '/availability',
       '/blocked-users',
       // Phase 9
       '/profile/settings',
@@ -163,6 +172,8 @@ void main() {
       '/about',
       '/checkin/900',
       '/safety?meetup=900',
+      // Redesign
+      '/ready',
     ]) {
       testWidgets(route, (tester) async {
         await pumpSmall(tester, full());
@@ -225,7 +236,22 @@ void main() {
       store: MemoryKeyValueStore(signedInValues(profileComplete: true)),
     );
     await tester.pumpAndSettle();
-    for (final route in ['/connections/500', '/meetups/900', '/safety']) {
+    for (final route in [
+      '/connections',
+      '/connections/500',
+      '/meetups/900',
+      '/safety',
+      '/privacy',
+      '/verification',
+      '/profile/settings',
+      '/profile',
+      '/notifications',
+      '/activities',
+      '/activity/1',
+      '/activity/1/book',
+      '/wallet',
+      '/availability',
+    ]) {
       await goTo(tester, route);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));

@@ -24,25 +24,43 @@ Future<void> pickDate(WidgetTester tester, DateTime date) async {
 }
 
 void main() {
-  testWidgets('first launch: three welcome pages, then the 18+ gate', (
+  testWidgets('first launch: the welcome screen, its three promises, '
+      'then the 18+ gate', (tester) async {
+    final store = MemoryKeyValueStore();
+    await pumpApp(tester, api: FakeApi(), store: store);
+    await pumpUntilFound(tester, find.text(S.welcomeTitle));
+
+    expect(find.bySemanticsLabel(S.welcomeTitleSpoken), findsOneWidget);
+    expect(find.bySemanticsLabel(S.welcomeHero), findsOneWidget);
+    expect(find.bySemanticsLabel(S.pageOf(1, 4)), findsOneWidget);
+    // Swiping shows intent, location privacy and safety.
+    for (final (page, title) in [
+      (2, S.onboarding1Title),
+      (3, S.onboarding2Title),
+      (4, S.onboarding3Title),
+    ]) {
+      await tester.fling(find.byType(PageView), const Offset(-600, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.bySemanticsLabel(S.pageOf(page, 4)), findsOneWidget);
+    }
+
+    await tester.tap(find.widgetWithText(FilledButton, S.getStarted));
+    await tester.pumpAndSettle();
+    expect(find.text(S.ageGateTitle), findsOneWidget);
+    expect(find.text(S.stepOf(1, 3)), findsOneWidget);
+    expect(store.values['onboarding.seen'], 'true');
+  });
+
+  testWidgets('Log in on the welcome screen opens the login form', (
     tester,
   ) async {
     final store = MemoryKeyValueStore();
     await pumpApp(tester, api: FakeApi(), store: store);
-    await pumpUntilFound(tester, find.text(S.onboarding1Title));
-
-    expect(find.bySemanticsLabel(S.pageOf(1, 3)), findsOneWidget);
-    await tester.tap(find.text(S.next));
+    await pumpUntilFound(tester, find.text(S.welcomeTitle));
+    await tester.tap(find.widgetWithText(OutlinedButton, S.logIn));
     await tester.pumpAndSettle();
-    expect(find.text(S.onboarding2Title), findsOneWidget);
-    await tester.tap(find.text(S.next));
-    await tester.pumpAndSettle();
-    expect(find.text(S.onboarding3Title), findsOneWidget);
-    expect(find.text(S.skip), findsNothing); // last page: no skip
-
-    await tester.tap(find.text(S.getStarted));
-    await tester.pumpAndSettle();
-    expect(find.text(S.ageGateTitle), findsOneWidget);
+    expect(find.text(S.logInTitle), findsOneWidget);
     expect(store.values['onboarding.seen'], 'true');
   });
 

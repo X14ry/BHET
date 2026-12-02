@@ -8,6 +8,8 @@ import 'package:bhet/core/connectivity/connectivity.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/core/utils/sharing.dart';
 import 'package:bhet/core/widgets/network_photo.dart';
+import 'package:bhet/features/activities/data/repository/esewa_launcher.dart';
+import 'package:bhet/features/activities/presentation/widgets/activity_widgets.dart';
 import 'package:bhet/features/auth/providers/auth_controller.dart';
 import 'package:bhet/features/notifications/providers/notification_providers.dart';
 import 'package:bhet/features/profile/data/repository/photo_picker.dart';
@@ -18,6 +20,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_api.dart';
+import 'fake_esewa.dart';
 import 'fake_platform.dart';
 import 'fake_realtime.dart';
 
@@ -29,6 +32,7 @@ List<Override> testOverrides(
   PhotoPicker? photoPicker,
   TextSharer? sharer,
   TestPlatform? platform,
+  PhotoBuilder? photoBuilder,
 ]) {
   final fakes = platform ?? TestPlatform();
   return [
@@ -42,8 +46,9 @@ List<Override> testOverrides(
     photoPickerProvider.overrideWithValue(photoPicker ?? FakePhotoPicker()),
     // The real image cache needs platform plugins; tests see a keyed box.
     photoBuilderProvider.overrideWithValue(
-      (context, url, fit) =>
-          ColoredBox(key: ValueKey('photo:$url'), color: Colors.grey),
+      photoBuilder ??
+          (context, url, fit) =>
+              ColoredBox(key: ValueKey('photo:$url'), color: Colors.grey),
     ),
     fileSharerProvider.overrideWithValue(
       (bytes, {required fileName, required mimeType, origin}) async =>
@@ -53,6 +58,12 @@ List<Override> testOverrides(
     pushServiceProvider.overrideWithValue(fakes.push),
     connectivityMonitorProvider.overrideWithValue(fakes.connectivity),
     appInForegroundProvider.overrideWithValue(() => fakes.foreground),
+    // No WebView and no map tiles in tests.
+    esewaLauncherProvider.overrideWithValue(api.esewa ?? FakeEsewaLauncher()),
+    venueMapBuilderProvider.overrideWithValue(
+      (context, venue) =>
+          ColoredBox(key: ValueKey('map:${venue.id}'), color: Colors.green),
+    ),
   ];
 }
 

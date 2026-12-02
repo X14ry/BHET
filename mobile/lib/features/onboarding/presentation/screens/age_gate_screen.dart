@@ -5,7 +5,9 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/age.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/step_progress.dart';
 import '../widgets/date_of_birth_picker.dart';
 
 /// 18+ gate: asks for the date of birth before registration. Under 18 goes
@@ -54,36 +56,27 @@ class _AgeGateScreenState extends State<AgeGateScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dob = _dateOfBirth;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go(AppRoutes.welcome)),
-        title: const Text(S.appName),
-      ),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(S.ageGateTitle, style: theme.textTheme.headlineSmall),
-          ),
+    return EntryPage(
+      onBack: () => context.go(AppRoutes.welcome),
+      header: const StepProgress(current: 1, total: 3),
+      title: S.ageGateTitle,
+      subtitle: S.ageGateBody,
+      children: [
+        DateOfBirthField(
+          value: dob,
+          onTap: _pick,
+          errorText: _showRequired && dob == null ? S.dobRequired : null,
+        ),
+        if (dob != null) ...[
           const SizedBox(height: Spacing.sm),
-          const Text(S.ageGateBody),
-          const SizedBox(height: Spacing.lg),
-          DateOfBirthField(
-            value: dob,
-            onTap: _pick,
-            errorText: _showRequired && dob == null ? S.dobRequired : null,
+          Text(
+            S.yourAge(Age.on(dob, _today)),
+            style: theme.textTheme.bodyLarge,
           ),
-          if (dob != null) ...[
-            const SizedBox(height: Spacing.sm),
-            Text(
-              S.yourAge(Age.on(dob, _today)),
-              style: theme.textTheme.bodyLarge,
-            ),
-          ],
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(label: S.continueLabel, onPressed: _continue),
         ],
-      ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(label: S.continueLabel, onPressed: _continue),
+      ],
     );
   }
 }

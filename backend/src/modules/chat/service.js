@@ -13,6 +13,7 @@ const ApiError = require('../../utils/ApiError');
 const hub = require('../../sockets/hub');
 const safetyRepo = require('../safety/repo');
 const notifications = require('../notifications/push');
+const feed = require('../notifications/feed');
 const repo = require('./repo');
 
 const notFound = () => ApiError.notFound('Connection not found', 'CONNECTION_NOT_FOUND');
@@ -84,6 +85,11 @@ async function sendMessage(userId, connectionId, { body, clientId }) {
 
   const message = toMessageDto(await repo.findById(id));
   hub.emitToUsers([userId, connection.otherId], 'chat:message', message);
+  await feed.recordMessage({
+    connectionId: connection.id,
+    senderId: userId,
+    recipientId: connection.otherId,
+  });
   notifications.newMessage({
     connectionId: connection.id,
     senderId: userId,
@@ -99,6 +105,7 @@ async function sendMessage(userId, connectionId, { body, clientId }) {
 async function markRead(userId, connectionId, { upToMessageId } = {}) {
   const connection = await assertActiveParticipant(userId, connectionId);
   const result = await repo.markRead(connection.id, userId, upToMessageId);
+  await feed.markChatRead(userId, connection.id);
   const receipt = {
     connectionId: connection.id,
     readerId: userId,

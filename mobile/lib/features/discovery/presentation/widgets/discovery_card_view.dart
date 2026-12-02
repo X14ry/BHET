@@ -5,150 +5,174 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
-import '../../../../core/widgets/intention_badge.dart';
-import '../../../../core/widgets/network_photo.dart';
+import '../../../../core/utils/haptics.dart';
+import '../../../../core/widgets/bhet_segmented.dart';
+import '../../../../core/widgets/profile_card.dart';
+import '../../../../core/widgets/photo_hero.dart';
+import '../../../preferences/data/models/preferences.dart';
+import '../../../preferences/providers/preferences_providers.dart';
 import '../../../safety/data/models/safety_models.dart';
 import '../../../safety/presentation/widgets/safety_sheet.dart';
 import '../../data/models/discovery_models.dart';
 import '../../providers/discovery_providers.dart';
 
-/// The profile card: photo, name, age, intention badge, area + distance band,
-/// "why you're seeing this", shared interests and bio, and the shield menu.
-class DiscoveryCardView extends ConsumerWidget {
-  const DiscoveryCardView({super.key, required this.card, this.onOpen});
+/// One discovery card (Figma "Discover"): the design's [ProfileCard] with
+/// the safety shield on the photo. [onHide] is the shield menu's "Hide".
+class DiscoveryCardView extends StatelessWidget {
+  const DiscoveryCardView({
+    super.key,
+    required this.card,
+    this.onOpen,
+    this.onHide,
+  });
 
   final DiscoveryCard card;
+
+  /// Opens the full profile.
   final VoidCallback? onOpen;
+  final Future<void> Function()? onHide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          InkWell(
-            onTap: onOpen,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: card.photos.isEmpty
-                      ? ColoredBox(
-                          color: theme.colorScheme.primaryContainer,
-                          child: Center(
-                            child: UserAvatar(
-                              name: card.displayName,
-                              radius: 48,
-                            ),
-                          ),
-                        )
-                      : NetworkPhoto(
-                          url: card.photos.first.url,
-                          semanticLabel: 'Photo of ${card.displayName}',
-                        ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(Spacing.md),
-                  child: CardDetails(card: card, compact: true),
-                ),
-              ],
-            ),
-          ),
-          // Outside the card's tap area, so it is its own button.
-          Positioned(
-            top: Spacing.sm,
-            right: Spacing.sm,
-            child: SafetyShieldButton(
-              onImage: true,
-              target: SafetyTarget(
-                userId: card.userId,
-                displayName: card.displayName,
-              ),
-              onHide: () =>
-                  sendInteraction(context, ref, card, InteractionType.hide),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    return ProfileCard(
+      name: card.displayName,
+      age: card.age,
+      intention: card.intention,
+      photoUrl: card.photos.isEmpty ? null : card.photos.first.url,
+      area: card.areaLabel,
+      distanceLabel: card.distanceBand,
+      sharedInterests: [for (final i in card.sharedInterests) i.name],
+      reason: card.whyShown.isEmpty ? null : card.whyShown,
+      onTap: onOpen,
+      heroTag: HeroTags.discoverPhoto(card.userId),
+      trailing: SafetyShieldButton(
+        onImage: true,
+        target: SafetyTarget(
+          userId: card.userId,
+          displayName: card.displayName,
+        ),
+        onHide: onHide,
       ),
     );
   }
 }
 
-/// Text part of a card; also used on the full profile screen.
-class CardDetails extends StatelessWidget {
-  const CardDetails({super.key, required this.card, this.compact = false});
+/// The round buttons under the card: Pass (grey cross), Hide (small, eye
+/// with a slash) and Like (large, pink heart). Each has its own shape and
+/// icon, a tooltip and a spoken label naming the person ("Like Maya").
+/// Null callbacks disable the buttons (while an answer is pending).
+class DiscoverActionBar extends StatelessWidget {
+  const DiscoverActionBar({
+    super.key,
+    required this.name,
+    required this.onPass,
+    required this.onHide,
+    required this.onLike,
+  });
 
-  final DiscoveryCard card;
-  final bool compact;
+  final String name;
+  final VoidCallback? onPass;
+  final VoidCallback? onHide;
+  final VoidCallback? onLike;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final location = [
-      card.areaLabel,
-      card.distanceBand,
-    ].whereType<String>().join(' · ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Wrap(
-          spacing: Spacing.sm,
-          runSpacing: Spacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                '${card.displayName}, ${card.age}',
-                style: theme.textTheme.headlineSmall,
-              ),
-            ),
-            IntentionBadge(intention: card.intention),
-          ],
+        RoundActionButton(
+          icon: Icons.close_rounded,
+          tooltip: S.pass,
+          semanticLabel: S.passLabel(name),
+          onPressed: onPass,
         ),
-        if (location.isNotEmpty) ...[
-          const SizedBox(height: Spacing.xs),
-          Row(
-            children: [
-              const Icon(Icons.place_outlined, size: 18, semanticLabel: 'Area'),
-              const SizedBox(width: Spacing.xs),
-              Expanded(child: Text(location)),
-            ],
-          ),
-        ],
-        const SizedBox(height: Spacing.md),
-        WhyShownBox(text: card.whyShown),
-        if (card.sharedInterests.isNotEmpty) ...[
-          const SizedBox(height: Spacing.md),
-          Text(S.sharedInterests, style: theme.textTheme.titleSmall),
-          const SizedBox(height: Spacing.xs),
-          Wrap(
-            spacing: Spacing.sm,
-            runSpacing: Spacing.sm,
-            children: [
-              for (final interest in card.sharedInterests)
-                Chip(label: Text(interest.name)),
-            ],
-          ),
-        ],
-        if (card.bio != null && card.bio!.isNotEmpty) ...[
-          const SizedBox(height: Spacing.md),
-          Text(S.aboutThem, style: theme.textTheme.titleSmall),
-          const SizedBox(height: Spacing.xs),
-          Text(
-            card.bio!,
-            maxLines: compact ? 3 : null,
-            overflow: compact ? TextOverflow.ellipsis : null,
-          ),
-        ],
+        const SizedBox(width: Spacing.lg),
+        RoundActionButton(
+          icon: Icons.visibility_off_outlined,
+          tooltip: S.hide,
+          semanticLabel: S.hideLabel(name),
+          onPressed: onHide,
+          size: 48,
+        ),
+        const SizedBox(width: Spacing.lg),
+        RoundActionButton(
+          icon: Icons.favorite_rounded,
+          tooltip: S.like,
+          semanticLabel: S.likeLabel(name),
+          onPressed: onLike,
+          size: 64,
+          filled: true,
+        ),
       ],
     );
   }
 }
 
-/// "Why you're seeing this": built by the server from real shared facts.
+/// A circular icon button from the design: white with a soft shadow, or
+/// pink-filled ([filled]) for the main action. At least 48 dp.
+class RoundActionButton extends StatelessWidget {
+  const RoundActionButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.semanticLabel,
+    required this.onPressed,
+    this.size = 56,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+
+  /// Exactly what screen readers hear (the tooltip is not read as well).
+  final String semanticLabel;
+  final VoidCallback? onPressed;
+  final double size;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    final background = filled
+        ? (enabled ? scheme.primary : scheme.surfaceContainerHighest)
+        : scheme.surfaceContainerLowest;
+    final foreground = filled
+        ? (enabled ? scheme.onPrimary : scheme.onSurfaceVariant)
+        : (enabled ? scheme.onSurfaceVariant : scheme.outlineVariant);
+    return Semantics(
+      label: semanticLabel,
+      button: true,
+      enabled: enabled,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: Shadows.card,
+            border: filled ? null : Border.all(color: scheme.outlineVariant),
+          ),
+          child: Material(
+            color: background,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onPressed,
+              child: Icon(icon, color: foreground, size: size * 0.45),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Why you're seeing this" (Figma profile detail): a soft pink box built
+/// by the server from real shared facts. Read as one sentence.
 class WhyShownBox extends StatelessWidget {
   const WhyShownBox({super.key, required this.text});
 
@@ -156,34 +180,41 @@ class WhyShownBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Semantics(
+      container: true,
       label: '${S.whyShown}: $text',
       excludeSemantics: true,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(Spacing.md),
         decoration: BoxDecoration(
-          color: scheme.secondaryContainer,
-          borderRadius: BorderRadius.circular(12),
+          color: scheme.primaryContainer.withValues(alpha: 0.55),
+          borderRadius: Radii.cardAll,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lightbulb_outline, color: scheme.onSecondaryContainer),
-            const SizedBox(width: Spacing.sm),
+            Icon(Icons.auto_awesome_outlined, color: scheme.primary, size: 20),
+            const SizedBox(width: Spacing.sm + 4),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     S.whyShown,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(color: scheme.onSecondaryContainer),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
+                  const SizedBox(height: Spacing.xs),
                   Text(
                     text,
-                    style: TextStyle(color: scheme.onSecondaryContainer),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
                   ),
                 ],
               ),
@@ -195,92 +226,51 @@ class WhyShownBox extends StatelessWidget {
   }
 }
 
-/// Pass / Hide / Like with clear labels (also for screen readers). A mutual
-/// like opens the "It's mutual" screen.
-class CardActions extends ConsumerWidget {
-  const CardActions({super.key, required this.card, this.afterAction});
-
-  final DiscoveryCard card;
-
-  /// e.g. close the full profile screen after acting.
-  final VoidCallback? afterAction;
+/// "Friends · Dating · Both" at the top of Discover: a shortcut for the
+/// "Looking for" match filter. Saving it reloads the cards. Hidden when
+/// the filters cannot be loaded (the filters screen shows the error).
+class IntentionFilterToggle extends ConsumerWidget {
+  const IntentionFilterToggle({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final busy = ref.watch(interactionSenderProvider).isLoading;
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: S.hideLabel(card.displayName),
-            button: true,
-            excludeSemantics: true,
-            child: OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => sendInteraction(
-                      context,
-                      ref,
-                      card,
-                      InteractionType.hide,
-                      afterAction: afterAction,
-                    ),
-              icon: const Icon(Icons.visibility_off_outlined),
-              label: const Text(S.hide),
-            ),
-          ),
-        ),
-        const SizedBox(width: Spacing.sm),
-        Expanded(
-          child: Semantics(
-            label: S.passLabel(card.displayName),
-            button: true,
-            excludeSemantics: true,
-            child: OutlinedButton.icon(
-              onPressed: busy
-                  ? null
-                  : () => sendInteraction(
-                      context,
-                      ref,
-                      card,
-                      InteractionType.pass,
-                      afterAction: afterAction,
-                    ),
-              icon: const Icon(Icons.close),
-              label: const Text(S.pass),
-            ),
-          ),
-        ),
-        const SizedBox(width: Spacing.sm),
-        Expanded(
-          child: Semantics(
-            label: S.likeLabel(card.displayName),
-            button: true,
-            excludeSemantics: true,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: scheme.primary),
-              onPressed: busy
-                  ? null
-                  : () => sendInteraction(
-                      context,
-                      ref,
-                      card,
-                      InteractionType.like,
-                      afterAction: afterAction,
-                    ),
-              icon: const Icon(Icons.favorite),
-              label: const Text(S.like),
-            ),
-          ),
-        ),
-      ],
+    final prefs = ref.watch(preferencesProvider);
+    final saving = ref.watch(preferencesSaverProvider).isLoading;
+    if (prefs.hasError && !prefs.hasValue) return const SizedBox.shrink();
+    final current = prefs.value;
+
+    Future<void> change(IntentionFilter filter) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final saved = await ref
+          .read(preferencesSaverProvider.notifier)
+          .save(current!.copyWith(intentionFilter: filter));
+      if (saved == null) {
+        final error = ref.read(preferencesSaverProvider.notifier).error;
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(error?.message ?? S.intentionSaveFailed)),
+          );
+      }
+    }
+
+    return Semantics(
+      container: true,
+      label: S.showingFor,
+      child: BhetSegmentedControl<IntentionFilter>(
+        segments: [
+          for (final f in IntentionFilter.values)
+            BhetSegment(value: f, label: f.label),
+        ],
+        selected: current?.intentionFilter,
+        onChanged: current == null || saving ? null : change,
+      ),
     );
   }
 }
 
-/// Like / pass / hide one card, from the buttons or the shield menu. A
-/// mutual like opens the "It's mutual" screen.
+/// Like / pass / hide one card, from the buttons, a swipe or the shield
+/// menu. A mutual like opens the "It's mutual" screen.
 Future<void> sendInteraction(
   BuildContext context,
   WidgetRef ref,
@@ -296,6 +286,14 @@ Future<void> sendInteraction(
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 
+  // Felt as the card leaves (a swipe or a button): a like is firmer than a
+  // pass or hide, and a match firmer still.
+  switch (type) {
+    case InteractionType.like:
+      Haptics.like();
+    case InteractionType.pass || InteractionType.hide:
+      Haptics.pass();
+  }
   final (result, error) = await ref
       .read(interactionSenderProvider.notifier)
       .send(card, type);
@@ -307,6 +305,7 @@ Future<void> sendInteraction(
   if (context.mounted) afterAction?.call();
   final connection = result.connection;
   if (result.matched && connection != null) {
+    Haptics.match();
     router.push(AppRoutes.mutual(connection.id), extra: connection);
   }
 }

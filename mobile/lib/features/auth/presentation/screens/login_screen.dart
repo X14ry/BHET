@@ -8,6 +8,7 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/status_banner.dart';
 import '../../providers/auth_controller.dart';
@@ -64,71 +65,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final notVerified =
         error is ApiException && error.code == 'EMAIL_NOT_VERIFIED';
 
-    return Scaffold(
-      appBar: AppBar(title: const Text(S.logIn)),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              S.logInTitle,
-              style: Theme.of(context).textTheme.headlineSmall,
+    return EntryPage(
+      showBack: false,
+      title: S.logInTitle,
+      subtitle: S.logInBody,
+      children: [
+        if (widget.notice == 'verified')
+          const _Notice(kind: StatusKind.success, message: S.emailVerified),
+        if (widget.notice == 'reset')
+          const _Notice(kind: StatusKind.success, message: S.passwordResetDone),
+        if (sessionNotice != null)
+          _Notice(kind: StatusKind.warning, message: sessionNotice),
+        if (!notVerified)
+          ApiErrorBanner(error: error, fieldPaths: const ['email', 'password']),
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                EmailField(
+                  controller: _email,
+                  validator: Validators.email,
+                  errorText: serverFieldError(error, 'email'),
+                ),
+                const SizedBox(height: Spacing.md),
+                PasswordField(
+                  controller: _password,
+                  label: S.password,
+                  validator: Validators.existingPassword,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: Spacing.lg),
-          if (widget.notice == 'verified')
-            const _Notice(kind: StatusKind.success, message: S.emailVerified),
-          if (widget.notice == 'reset')
-            const _Notice(
-              kind: StatusKind.success,
-              message: S.passwordResetDone,
-            ),
-          if (sessionNotice != null)
-            _Notice(kind: StatusKind.warning, message: sessionNotice),
-          if (!notVerified)
-            ApiErrorBanner(
-              error: error,
-              fieldPaths: const ['email', 'password'],
-            ),
-          Form(
-            key: _formKey,
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EmailField(
-                    controller: _email,
-                    validator: Validators.email,
-                    errorText: serverFieldError(error, 'email'),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  PasswordField(
-                    controller: _password,
-                    label: S.password,
-                    validator: Validators.existingPassword,
-                    onSubmitted: (_) => _submit(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(
-            label: S.logIn,
-            onPressed: _submit,
-            isLoading: state.isLoading,
-          ),
-          const SizedBox(height: Spacing.sm),
-          TextButton(
-            onPressed: () => context.go(AppRoutes.forgotPassword),
-            child: const Text(S.forgotPassword),
-          ),
-          TextButton(
-            onPressed: () => context.go(AppRoutes.ageCheck),
-            child: const Text(S.noAccount),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(
+          label: S.logIn,
+          onPressed: _submit,
+          isLoading: state.isLoading,
+        ),
+        const SizedBox(height: Spacing.sm),
+        TextButton(
+          onPressed: () => context.go(AppRoutes.forgotPassword),
+          child: const Text(S.forgotPassword),
+        ),
+        TextButton(
+          onPressed: () => context.go(AppRoutes.ageCheck),
+          child: const Text(S.noAccount),
+        ),
+      ],
     );
   }
 }

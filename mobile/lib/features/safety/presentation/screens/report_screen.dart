@@ -4,14 +4,22 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/spacing.dart';
+import '../../../../core/widgets/bhet_button.dart';
+import '../../../../core/widgets/bhet_text_field.dart';
+import '../../../../core/widgets/entry_page.dart';
+import '../../../../core/widgets/error_state.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/link_tile.dart';
+import '../../../../core/widgets/section_header.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../../core/widgets/status_banner.dart';
 import '../../../auth/presentation/widgets/auth_widgets.dart';
 import '../../data/models/safety_models.dart';
 import '../../providers/safety_providers.dart';
 
-/// Report form: a reason from the server's list, optional details, and
-/// "also block" (on by default). Pops with `true` when the person is now
+/// Report user (Figma "Report user"): a reason from the server's list as
+/// radio rows on a card, optional details, "also block" (on by default) and
+/// a red "Send report". Pops with `true` when the person is now
 /// blocked, so the screen behind can close their chat.
 class ReportScreen extends ConsumerStatefulWidget {
   const ReportScreen({super.key, required this.target});
@@ -71,71 +79,84 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     final reasons = ref.watch(reportReasonsProvider);
     final state = ref.watch(safetyActionsProvider);
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(S.reportTitle(target.displayName))),
-      body: reasons.when(
-        loading: () => const LoadingView(),
-        error: (error, _) => ErrorView.from(
-          error,
-          onRetry: () => ref.invalidate(reportReasonsProvider),
-        ),
-        data: (options) => FormPage(
-          children: [
+    return EntryPage(
+      eyebrow: S.safetyEyebrow,
+      title: S.reportTitle(target.displayName),
+      subtitle: S.reportIntro,
+      children: [
+        ...reasons.when(
+          loading: () => const [
+            Padding(
+              padding: EdgeInsets.all(Spacing.xl),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ],
+          error: (error, _) => [
+            ErrorState.from(
+              error,
+              onRetry: () => ref.invalidate(reportReasonsProvider),
+            ),
+          ],
+          data: (options) => [
             ApiErrorBanner(error: state.error, fieldPaths: const ['details']),
-            Semantics(
-              header: true,
-              child: Text(S.reportReason, style: theme.textTheme.titleMedium),
+            SectionHeader(
+              title: S.reportReason,
+              padding: const EdgeInsets.only(bottom: Spacing.sm),
             ),
             if (_showRequired && _reason == null)
-              Text(
-                S.reportReasonRequired,
-                style: TextStyle(color: theme.colorScheme.error),
+              Padding(
+                padding: const EdgeInsets.only(bottom: Spacing.sm),
+                child: StatusBanner(
+                  kind: StatusKind.error,
+                  message: S.reportReasonRequired,
+                ),
               ),
             RadioGroup<String>(
               groupValue: _reason,
               onChanged: (value) => setState(() => _reason = value),
-              child: Column(
+              child: LinkGroup(
                 children: [
                   for (final r in options)
-                    RadioListTile<String>(
-                      contentPadding: EdgeInsets.zero,
-                      value: r.code,
-                      title: Text(r.label),
-                    ),
+                    RadioListTile<String>(value: r.code, title: Text(r.label)),
                 ],
               ),
             ),
-            const SizedBox(height: Spacing.md),
-            TextField(
+            const SizedBox(height: Spacing.lg),
+            BhetTextField(
               controller: _details,
+              label: S.reportDetails,
+              helperText: S.reportDetailsHelp,
+              errorText: serverFieldError(state.error, 'details'),
               maxLength: 1000,
               minLines: 3,
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
-              decoration: InputDecoration(
-                labelText: S.reportDetails,
-                helperText: S.reportDetailsHelp,
-                helperMaxLines: 3,
-                alignLabelWithHint: true,
-                errorText: serverFieldError(state.error, 'details'),
-              ),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text(S.alsoBlock),
-              subtitle: const Text(S.blockBody),
-              value: _alsoBlock,
-              onChanged: (value) => setState(() => _alsoBlock = value),
+            const SizedBox(height: Spacing.sm),
+            LinkGroup(
+              children: [
+                SwitchListTile(
+                  secondary: Icon(
+                    Icons.block_rounded,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: const Text(S.alsoBlock),
+                  subtitle: const Text(S.blockBody),
+                  value: _alsoBlock,
+                  onChanged: (value) => setState(() => _alsoBlock = value),
+                ),
+              ],
             ),
             const SizedBox(height: Spacing.lg),
-            PrimaryButton(
+            BhetButton.danger(
               label: S.sendReport,
+              icon: Icons.flag_outlined,
               onPressed: () => _send(target),
               isLoading: state.isLoading,
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

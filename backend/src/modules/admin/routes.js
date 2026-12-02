@@ -6,6 +6,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const validate = require('../../middleware/validate');
 const schema = require('./schema');
 const controller = require('./controller');
+const verificationSchema = require('../verification/schema');
 
 const router = express.Router();
 
@@ -28,6 +29,11 @@ router.post(
   '/users/:id/unsuspend',
   validate({ params: schema.idParams }),
   asyncHandler(controller.unsuspend),
+);
+router.patch(
+  '/users/:id/verification',
+  validate({ params: schema.idParams, body: verificationSchema.review }),
+  asyncHandler(controller.reviewVerification),
 );
 
 module.exports = router;

@@ -19,6 +19,7 @@ const profilesRepo = require('../profiles/repo');
 const { areaLabel, toPublicPhoto } = require('../profiles/publicProfile');
 const meetupsRepo = require('../meetups/repo');
 const notifications = require('../notifications/push');
+const feed = require('../notifications/feed');
 const repo = require('./repo');
 
 const ICEBREAKER_COUNT = 3;
@@ -141,6 +142,7 @@ async function announceNew(connectionId, userIds) {
       hub.emitToUsers([userId], 'connection:new', await getConnection(userId, connectionId));
     }),
   );
+  await feed.recordConnection({ connectionId, userIds });
   notifications.newConnection({ connectionId, userIds });
 }
 

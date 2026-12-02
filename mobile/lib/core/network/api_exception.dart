@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../config/app_config.dart';
 import '../l10n/app_strings.dart';
 
 enum ApiErrorKind {
@@ -65,7 +66,17 @@ class ApiException implements Exception {
     if (inner is ApiException) return inner;
 
     switch (error.type) {
+      // The connection never opened: the server is unreachable (wrong
+      // address, other network, server down), not slow.
       case DioExceptionType.connectionTimeout:
+        final hint = AppConfig.unreachableHint();
+        return ApiException(
+          kind: ApiErrorKind.network,
+          code: 'CONNECT_TIMEOUT',
+          message: hint == null
+              ? S.cantReachServer
+              : '${S.cantReachServer}\n$hint',
+        );
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
       case DioExceptionType.transformTimeout:

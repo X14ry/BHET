@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bhet/core/realtime/realtime_client.dart';
+import 'package:bhet/features/activities/data/repository/esewa_launcher.dart';
 import 'package:dio/dio.dart';
 
 /// What a fake route answers.
@@ -43,6 +44,9 @@ class FakeApi implements HttpClientAdapter {
 
   /// The socket that goes with this server (set by `FakeBackend`).
   RealtimeClient? realtime;
+
+  /// The eSewa page stand-in (see FakeBackend.esewa).
+  EsewaLauncher? esewa;
   final List<RequestOptions> requests = [];
 
   void on(String method, String path, FakeHandler handler) =>

@@ -5,7 +5,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../../core/widgets/status_banner.dart';
-import '../../../settings/presentation/widgets/settings_widgets.dart';
+import '../../../../core/widgets/section_header.dart';
 import '../../data/models/notification_preferences.dart';
 import '../../providers/notification_providers.dart';
 
@@ -78,7 +78,15 @@ class NotificationSettingsScreen extends ConsumerWidget {
                     null => const SizedBox.shrink(),
                   },
                 ),
-                const SettingsSection(S.pushNotifications),
+                const SectionHeader(
+                  title: S.pushNotifications,
+                  padding: EdgeInsets.fromLTRB(
+                    Spacing.md,
+                    Spacing.lg,
+                    Spacing.md,
+                    Spacing.xs,
+                  ),
+                ),
                 if (pushAvailable)
                   SwitchListTile(
                     secondary: const Icon(Icons.cloud_outlined),
@@ -95,7 +103,15 @@ class NotificationSettingsScreen extends ConsumerWidget {
                       message: S.pushUnavailable,
                     ),
                   ),
-                const SettingsSection(S.notifyMeAbout),
+                const SectionHeader(
+                  title: S.notifyMeAbout,
+                  padding: EdgeInsets.fromLTRB(
+                    Spacing.md,
+                    Spacing.lg,
+                    Spacing.md,
+                    Spacing.xs,
+                  ),
+                ),
                 for (final topic in NotificationTopic.values)
                   SwitchListTile(
                     title: Text(topic.label),

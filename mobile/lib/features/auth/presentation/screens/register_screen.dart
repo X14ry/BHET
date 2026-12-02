@@ -8,13 +8,19 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/age.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/bhet_text_field.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/step_progress.dart';
 import '../../../onboarding/presentation/widgets/date_of_birth_picker.dart';
 import '../../providers/auth_forms.dart';
 import '../widgets/auth_widgets.dart';
 
-/// Create an account. The date of birth comes from the 18+ gate and can be
-/// corrected here; it is checked again locally and by the server.
+/// Create your account (Figma "Create your account"): first name, email,
+/// password, date of birth and the community guidelines. The date of birth
+/// comes from the 18+ gate and can be corrected here; it is checked again
+/// locally and by the server. The name is saved with the profile later
+/// (see [signupNameProvider]).
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.dateOfBirth, this.today});
 
@@ -30,16 +36,20 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: ref.read(signupNameProvider));
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   late DateTime? _dob = Age.tryParseIso(widget.dateOfBirth);
   String? _dobError;
+  bool _agreed = false;
+  bool _showAgreeError = false;
 
   DateTime get _today => widget.today ?? DateTime.now();
 
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
@@ -60,8 +70,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     final formValid = _formKey.currentState!.validate();
-    setState(() => _dobError = _validateDob());
-    if (!formValid || _dobError != null) return;
+    setState(() {
+      _dobError = _validateDob();
+      _showAgreeError = !_agreed;
+    });
+    if (!formValid || _dobError != null || !_agreed) return;
     TextInput.finishAutofillContext();
 
     final email = _email.text.trim();
@@ -73,6 +86,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           dateOfBirth: Age.toIso(_dob!),
         );
     if (sent == null || !mounted) return;
+    ref
+        .read(signupNameProvider.notifier)
+        .set(_name.text.trim().replaceAll(RegExp(r'\s+'), ' '));
     ref.read(devOtpHintProvider.notifier).set(sent.devOtp);
     context.go(AppRoutes.withQuery(AppRoutes.verifyEmail, {'email': email}));
   }
@@ -81,77 +97,84 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(registerFormProvider);
     final error = state.error;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go(AppRoutes.ageCheck)),
-        title: const Text(S.createAccount),
-      ),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              S.createAccountTitle,
-              style: Theme.of(context).textTheme.headlineSmall,
+    return EntryPage(
+      onBack: () => context.go(AppRoutes.ageCheck),
+      header: const StepProgress(current: 2, total: 3),
+      title: S.createAccountTitle,
+      subtitle: S.createAccountBody,
+      children: [
+        ApiErrorBanner(
+          error: error,
+          fieldPaths: const ['email', 'password', 'dateOfBirth'],
+        ),
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BhetTextField(
+                  controller: _name,
+                  label: S.yourName,
+                  helperText: S.yourNameHelp,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.givenName],
+                  maxLength: 50,
+                  validator: Validators.displayName,
+                ),
+                const SizedBox(height: Spacing.sm),
+                EmailField(
+                  controller: _email,
+                  validator: Validators.email,
+                  errorText: serverFieldError(error, 'email'),
+                ),
+                const SizedBox(height: Spacing.md),
+                PasswordField(
+                  controller: _password,
+                  label: S.password,
+                  helperText: S.passwordHint,
+                  isNewPassword: true,
+                  textInputAction: TextInputAction.next,
+                  validator: Validators.newPassword,
+                  errorText: serverFieldError(error, 'password'),
+                ),
+                const SizedBox(height: Spacing.md),
+                PasswordField(
+                  controller: _confirm,
+                  label: S.confirmPassword,
+                  isNewPassword: true,
+                  validator: Validators.confirmPassword(() => _password.text),
+                ),
+                const SizedBox(height: Spacing.md),
+                DateOfBirthField(
+                  value: _dob,
+                  onTap: _pickDob,
+                  errorText:
+                      _dobError ?? serverFieldError(error, 'dateOfBirth'),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: Spacing.lg),
-          ApiErrorBanner(
-            error: error,
-            fieldPaths: const ['email', 'password', 'dateOfBirth'],
-          ),
-          Form(
-            key: _formKey,
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EmailField(
-                    controller: _email,
-                    validator: Validators.email,
-                    errorText: serverFieldError(error, 'email'),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  PasswordField(
-                    controller: _password,
-                    label: S.password,
-                    helperText: S.passwordHint,
-                    isNewPassword: true,
-                    textInputAction: TextInputAction.next,
-                    validator: Validators.newPassword,
-                    errorText: serverFieldError(error, 'password'),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  PasswordField(
-                    controller: _confirm,
-                    label: S.confirmPassword,
-                    isNewPassword: true,
-                    validator: Validators.confirmPassword(() => _password.text),
-                  ),
-                  const SizedBox(height: Spacing.md),
-                  DateOfBirthField(
-                    value: _dob,
-                    onTap: _pickDob,
-                    errorText:
-                        _dobError ?? serverFieldError(error, 'dateOfBirth'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(
-            label: S.createAccount,
-            onPressed: _submit,
-            isLoading: state.isLoading,
-          ),
-          const SizedBox(height: Spacing.sm),
-          TextButton(
-            onPressed: () => context.go(AppRoutes.login),
-            child: const Text(S.haveAccount),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Spacing.md),
+        GuidelinesConsent(
+          value: _agreed,
+          showError: _showAgreeError && !_agreed,
+          onChanged: (value) => setState(() => _agreed = value),
+        ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(
+          label: S.createAccount,
+          onPressed: _submit,
+          isLoading: state.isLoading,
+        ),
+        const SizedBox(height: Spacing.sm),
+        TextButton(
+          onPressed: () => context.go(AppRoutes.login),
+          child: const Text(S.haveAccount),
+        ),
+      ],
     );
   }
 }

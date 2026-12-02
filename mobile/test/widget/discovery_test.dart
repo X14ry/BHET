@@ -5,6 +5,11 @@ import 'package:bhet/features/connections/presentation/screens/connection_detail
 import 'package:bhet/features/connections/presentation/screens/mutual_screen.dart';
 import 'package:bhet/features/discovery/presentation/screens/discover_screen.dart';
 import 'package:bhet/features/discovery/presentation/screens/profile_detail_screen.dart';
+import 'package:bhet/core/widgets/bhet_segmented.dart';
+import 'package:bhet/core/widgets/intention_badge.dart';
+import 'package:bhet/core/widgets/loading_skeleton.dart';
+import 'package:bhet/features/discovery/presentation/widgets/discovery_card_view.dart';
+import 'package:bhet/features/preferences/data/models/preferences.dart';
 import 'package:bhet/features/preferences/presentation/screens/preferences_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +26,15 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 Finder button(String label) => find.bySemanticsLabel(label);
+
+/// Moves the Match filters distance slider to [km] (null = anywhere).
+Future<void> setDistance(WidgetTester tester, int? km) async {
+  final finder = find.byKey(const ValueKey('distance-slider'));
+  await tester.ensureVisible(finder);
+  final slider = tester.widget<Slider>(finder);
+  slider.onChanged!(DiscoveryPreferences.distanceBands.indexOf(km).toDouble());
+  await tester.pumpAndSettle();
+}
 
 /// A semantics node whose (possibly merged) label includes [text].
 Finder semanticsContaining(String text) =>
@@ -62,7 +76,13 @@ void main() {
       ),
     ]);
     expect(find.text('Bikash, 24'), findsOneWidget);
-    expect(find.text('Dating'), findsOneWidget); // intention badge
+    expect(
+      find.descendant(
+        of: find.byType(IntentionBadge),
+        matching: find.text('Dating'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Jawalakhel, Lalitpur · Within 5 km'), findsOneWidget);
     expect(
       // Read as part of the card, which screen readers announce as one item.
@@ -71,8 +91,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.widgetWithText(Chip, 'Hiking'), findsOneWidget);
-    expect(find.text('Coffee and long walks'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hiking, in common'), findsOneWidget);
     // Labelled actions for screen readers.
     expect(button(S.likeLabel('Bikash')), findsOneWidget);
     expect(button(S.passLabel('Bikash')), findsOneWidget);
@@ -128,6 +147,8 @@ void main() {
 
       await tapVisible(tester, button(S.likeLabel('Sita')));
       expect(find.byType(MutualScreen), findsOneWidget);
+      expect(find.text(S.goTogether), findsOneWidget);
+      expect(find.bySemanticsLabel('Asha and Sita'), findsOneWidget);
       expect(find.text(S.mutualBody('Sita')), findsOneWidget);
       expect(
         find.text('What is the best momo place near you?'),
@@ -214,6 +235,8 @@ void main() {
     ]);
     await tapVisible(tester, find.text('Bikash, 24'));
     expect(find.byType(ProfileDetailScreen), findsOneWidget);
+    expect(find.text('Coffee and long walks'), findsOneWidget);
+    expect(find.byType(WhyShownBox), findsOneWidget);
 
     await tapVisible(tester, button(S.likeLabel('Bikash')));
     expect(find.byType(ProfileDetailScreen), findsNothing);
@@ -231,9 +254,17 @@ void main() {
 
     await tapVisible(tester, find.text(S.adjustPreferences));
     expect(find.byType(PreferencesScreen), findsOneWidget);
+    expect(find.text(S.preferencesTitle), findsOneWidget);
 
-    await tapVisible(tester, find.text('Dating'));
-    await tapVisible(tester, find.text('Within 10 km'));
+    await tapVisible(
+      tester,
+      find.descendant(
+        of: find.byType(PreferencesScreen),
+        matching: find.widgetWithText(FilterChip, 'Dating'),
+      ),
+    );
+    await setDistance(tester, 10);
+    expect(find.text('Within 10 km'), findsOneWidget);
     await tapVisible(tester, find.widgetWithText(SwitchListTile, S.everyone));
     // Everyone off: all genders are pre-selected; keep only Woman.
     for (final label in ['Man', 'Non-binary', 'Another gender']) {
@@ -243,7 +274,7 @@ void main() {
       tester,
       find.widgetWithText(FilterChip, 'Prefer not to say'),
     );
-    await tapVisible(tester, find.widgetWithText(FilledButton, S.save));
+    await tapVisible(tester, find.widgetWithText(FilledButton, S.applyFilters));
 
     expect(backend.api.calls('PUT', '/me/preferences').single.data, {
       'intentionFilter': 'DATING',
@@ -264,10 +295,22 @@ void main() {
     await tapVisible(tester, find.byTooltip(S.preferencesTitle));
     await tapVisible(tester, find.widgetWithText(SwitchListTile, S.everyone));
     for (final g in FakeBackend.genders) {
-      await tapVisible(tester, find.widgetWithText(FilterChip, g['label']!));
+      await tapVisible(
+        tester,
+        find.descendant(
+          of: find.byType(PreferencesScreen),
+          matching: find.widgetWithText(FilterChip, g['label']!),
+        ),
+      );
     }
-    expect(find.byType(FilterChip), findsNothing);
-    await tapVisible(tester, find.widgetWithText(FilledButton, S.save));
+    expect(
+      find.descendant(
+        of: find.byType(PreferencesScreen),
+        matching: find.widgetWithText(FilterChip, 'Woman'),
+      ),
+      findsNothing,
+    );
+    await tapVisible(tester, find.widgetWithText(FilledButton, S.applyFilters));
     expect(
       (backend.api.calls('PUT', '/me/preferences').single.data
           as Map)['showGender'],
@@ -296,6 +339,100 @@ void main() {
       }),
     );
     await tapVisible(tester, find.text(S.tryAgain));
+    expect(find.text('Bikash, 24'), findsOneWidget);
+  });
+
+  group('swipe cards', () {
+    Finder topCard(int userId) => find.byKey(ValueKey('card:$userId'));
+
+    testWidgets('swiping right likes, swiping left passes', (tester) async {
+      final backend = await pumpDiscover(tester, [
+        cardJson(7, 'Bikash'),
+        cardJson(8, 'Sita'),
+        cardJson(9, 'Ram'),
+      ]);
+      // The next card waits behind the top one, but only the top one is
+      // read out and has buttons.
+      expect(find.text('Sita, 24'), findsOneWidget);
+      expect(button(S.likeLabel('Sita')), findsNothing);
+
+      await tester.drag(topCard(7), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Bikash, 24'), findsNothing);
+
+      await tester.drag(topCard(8), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Ram, 24'), findsOneWidget);
+      expect(button(S.likeLabel('Ram')), findsOneWidget);
+
+      expect(sentInteractions(backend), [
+        {'toUserId': 7, 'type': 'LIKE'},
+        {'toUserId': 8, 'type': 'PASS'},
+      ]);
+    });
+
+    testWidgets('a short drag springs back and sends nothing', (tester) async {
+      final backend = await pumpDiscover(tester, [cardJson(7, 'Bikash')]);
+      await tester.drag(topCard(7), const Offset(20, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Bikash, 24'), findsOneWidget);
+      expect(sentInteractions(backend), isEmpty);
+    });
+
+    testWidgets('a vertical drag does not hide the card', (tester) async {
+      final backend = await pumpDiscover(tester, [cardJson(7, 'Bikash')]);
+      await tester.drag(topCard(7), const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(find.text('Bikash, 24'), findsOneWidget);
+      expect(sentInteractions(backend), isEmpty);
+    });
+  });
+
+  testWidgets('the Friends / Dating / Both toggle saves the filter and '
+      'reloads the cards', (tester) async {
+    final backend = await pumpDiscover(tester, [cardJson(7, 'Bikash')]);
+    final toggle = find.byType(BhetSegmentedControl<IntentionFilter>);
+    expect(toggle, findsOneWidget);
+    expect(backend.api.calls('GET', '/discovery'), hasLength(1));
+
+    await tapVisible(
+      tester,
+      find.descendant(of: toggle, matching: find.text('Dating')),
+    );
+    expect(
+      (backend.api.calls('PUT', '/me/preferences').single.data
+          as Map)['intentionFilter'],
+      'DATING',
+    );
+    expect(backend.api.calls('GET', '/discovery'), hasLength(2));
+    final dating = tester.getSemantics(
+      find.descendant(of: toggle, matching: find.bySemanticsLabel('Dating')),
+    );
+    expect(dating, isSemantics(isButton: true, isSelected: true));
+  });
+
+  testWidgets('loading shows a skeleton card that is read as one label', (
+    tester,
+  ) async {
+    final backend = FakeBackend(profileComplete: true)
+      ..cards.add(cardJson(7, 'Bikash'));
+    backend.api.on('GET', '/discovery', (_) async {
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      return FakeResponse(200, {
+        'data': backend.cards,
+        'meta': {'nextCursor': null},
+      });
+    });
+    await pumpApp(
+      tester,
+      api: backend.api,
+      store: MemoryKeyValueStore(signedInValues(profileComplete: true)),
+    );
+    await pumpUntilFound(tester, find.bySemanticsLabel(S.findingPeople));
+    expect(find.byType(LoadingSkeleton), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoadingSkeleton), findsNothing);
     expect(find.text('Bikash, 24'), findsOneWidget);
   });
 

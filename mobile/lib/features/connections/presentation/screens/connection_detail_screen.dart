@@ -7,6 +7,7 @@ import '../../../../core/theme/spacing.dart';
 import '../../../../core/widgets/form_widgets.dart';
 import '../../../../core/widgets/intention_badge.dart';
 import '../../../../core/widgets/network_photo.dart';
+import '../../../../core/widgets/photo_hero.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../safety/data/models/safety_models.dart';
 import '../../../safety/presentation/widgets/safety_sheet.dart';
@@ -63,12 +64,18 @@ class ConnectionDetailScreen extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(
                               horizontal: Spacing.xs,
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: NetworkPhoto(
-                                url: photo.url,
-                                semanticLabel:
-                                    'Photo ${index + 1} of ${other.photos.length} of ${other.displayName}',
+                            // The first photo continues the chat avatar.
+                            child: PhotoHero(
+                              tag: index == 0
+                                  ? HeroTags.chatPhoto(connectionId)
+                                  : null,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: NetworkPhoto(
+                                  url: photo.url,
+                                  semanticLabel:
+                                      'Photo ${index + 1} of ${other.photos.length} of ${other.displayName}',
+                                ),
                               ),
                             ),
                           ),
@@ -77,7 +84,10 @@ class ConnectionDetailScreen extends ConsumerWidget {
                   )
                 else
                   Center(
-                    child: UserAvatar(name: other.displayName, radius: 56),
+                    child: PhotoHero(
+                      tag: HeroTags.chatPhoto(connectionId),
+                      child: UserAvatar(name: other.displayName, radius: 56),
+                    ),
                   ),
                 const SizedBox(height: Spacing.lg),
                 Wrap(

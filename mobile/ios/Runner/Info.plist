@@ -77,5 +77,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- Keep the status bar on the launch screen (flutter_native_splash). -->
+	<key>UIStatusBarHidden</key>
+	<false/>
 </dict>
 </plist>

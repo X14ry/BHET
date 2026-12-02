@@ -1,6 +1,7 @@
 'use strict';
 
 const service = require('./service');
+const verification = require('../verification/service');
 
 async function listReports(req, res) {
   const { reports, nextBefore } = await service.listReports(req.query);
@@ -20,4 +21,10 @@ async function unsuspend(req, res) {
   res.json({ data: await service.setSuspended(req.user.id, req.params.id, false) });
 }
 
-module.exports = { listReports, updateReport, suspend, unsuspend };
+async function reviewVerification(req, res) {
+  res.json({
+    data: await verification.review(req.user.id, req.params.id, req.body.status),
+  });
+}
+
+module.exports = { listReports, updateReport, suspend, unsuspend, reviewVerification };

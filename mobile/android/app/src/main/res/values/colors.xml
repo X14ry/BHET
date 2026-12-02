@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Same values as AppColors in lib/core/theme/colors.dart. -->
-    <color name="bhet_indigo">#3F51B5</color>
-    <color name="bhet_friends">#80CBC4</color>
-    <color name="bhet_dating">#F8BBD0</color>
-    <color name="ic_launcher_background">#3F51B5</color>
+    <!-- BhetColors.pink (lib/core/theme/colors.dart): notification accent. -->
+    <color name="bhet_pink">#E83880</color>
+    <!-- Adaptive icon background (written by flutter_launcher_icons). -->
+    <color name="ic_launcher_background">#E83880</color>
 </resources>

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../network/api_exception.dart';
 import '../theme/spacing.dart';
+import 'empty_state.dart';
+import 'error_state.dart';
 
 /// Full-area loading state with a spoken label for screen readers.
 class LoadingView extends StatelessWidget {
@@ -31,8 +33,8 @@ class LoadingView extends StatelessWidget {
   }
 }
 
-/// Error state: icon + title + message + optional retry. Connectivity
-/// problems get a "no connection" icon so they are recognisable at a glance.
+/// Error state with a retry button. Kept for existing screens; it draws
+/// the design's [ErrorState].
 class ErrorView extends StatelessWidget {
   const ErrorView({
     super.key,
@@ -57,43 +59,16 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isConnectivity ? Icons.cloud_off_outlined : Icons.error_outline,
-              size: 48,
-              color: theme.colorScheme.error,
-              semanticLabel: isConnectivity ? 'No connection' : 'Error',
-            ),
-            const SizedBox(height: Spacing.md),
-            Text(
-              isConnectivity ? 'No connection' : S.somethingWentWrong,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Spacing.sm),
-            Text(message, textAlign: TextAlign.center),
-            if (onRetry != null) ...[
-              const SizedBox(height: Spacing.lg),
-              OutlinedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: const Text(S.tryAgain),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return ErrorState(
+      message: message,
+      onRetry: onRetry,
+      isConnectivity: isConnectivity,
     );
   }
 }
 
-/// Empty state: icon + title + explanation + optional action.
+/// Empty state with an optional action. Kept for existing screens; it
+/// draws the design's [EmptyState].
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,
@@ -112,29 +87,12 @@ class EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(Spacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: theme.colorScheme.primary),
-            const SizedBox(height: Spacing.md),
-            Text(
-              title,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Spacing.sm),
-            Text(message, textAlign: TextAlign.center),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: Spacing.lg),
-              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
-      ),
+    return EmptyState(
+      icon: icon,
+      title: title,
+      message: message,
+      primaryLabel: actionLabel,
+      onPrimary: onAction,
     );
   }
 }

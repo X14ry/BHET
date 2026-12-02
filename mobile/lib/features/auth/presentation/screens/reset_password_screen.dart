@@ -7,6 +7,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../data/models/auth_models.dart';
 import '../../providers/auth_forms.dart';
@@ -68,71 +69,53 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     }
     final state = ref.watch(resetPasswordFormProvider);
     final error = state.error;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(
-          onPressed: () => context.go(AppRoutes.forgotPassword),
+    return EntryPage(
+      onBack: () => context.go(AppRoutes.forgotPassword),
+      title: S.resetTitle,
+      subtitle: S.resetBody(email),
+      children: [
+        const DevOtpBanner(),
+        ApiErrorBanner(error: error, fieldPaths: const ['otp', 'newPassword']),
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OtpField(
+                controller: _code,
+                validator: Validators.otp,
+                errorText: serverFieldError(error, 'otp'),
+              ),
+              const SizedBox(height: Spacing.md),
+              PasswordField(
+                controller: _password,
+                label: S.newPassword,
+                helperText: S.passwordHint,
+                isNewPassword: true,
+                textInputAction: TextInputAction.next,
+                validator: Validators.newPassword,
+                errorText: serverFieldError(error, 'newPassword'),
+              ),
+              const SizedBox(height: Spacing.md),
+              PasswordField(
+                controller: _confirm,
+                label: S.confirmPassword,
+                isNewPassword: true,
+                validator: Validators.confirmPassword(() => _password.text),
+                onSubmitted: (_) => _submit(),
+              ),
+            ],
+          ),
         ),
-        title: const Text(S.resetTitle),
-      ),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              S.resetTitle,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          ),
-          const SizedBox(height: Spacing.sm),
-          Text(S.resetBody(email)),
-          const SizedBox(height: Spacing.lg),
-          const DevOtpBanner(),
-          ApiErrorBanner(
-            error: error,
-            fieldPaths: const ['otp', 'newPassword'],
-          ),
-          Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                OtpField(
-                  controller: _code,
-                  validator: Validators.otp,
-                  errorText: serverFieldError(error, 'otp'),
-                ),
-                const SizedBox(height: Spacing.md),
-                PasswordField(
-                  controller: _password,
-                  label: S.newPassword,
-                  helperText: S.passwordHint,
-                  isNewPassword: true,
-                  textInputAction: TextInputAction.next,
-                  validator: Validators.newPassword,
-                  errorText: serverFieldError(error, 'newPassword'),
-                ),
-                const SizedBox(height: Spacing.md),
-                PasswordField(
-                  controller: _confirm,
-                  label: S.confirmPassword,
-                  isNewPassword: true,
-                  validator: Validators.confirmPassword(() => _password.text),
-                  onSubmitted: (_) => _submit(),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(
-            label: S.resetPassword,
-            onPressed: _submit,
-            isLoading: state.isLoading,
-          ),
-          const SizedBox(height: Spacing.sm),
-          ResendCodeButton(email: email, purpose: OtpPurpose.resetPassword),
-        ],
-      ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(
+          label: S.resetPassword,
+          onPressed: _submit,
+          isLoading: state.isLoading,
+        ),
+        const SizedBox(height: Spacing.sm),
+        ResendCodeButton(email: email, purpose: OtpPurpose.resetPassword),
+      ],
     );
   }
 }

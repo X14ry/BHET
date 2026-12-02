@@ -32,6 +32,29 @@ const booleanString = z
 
 const port = z.coerce.number().int().min(1).max(65535);
 
+/** eSewa's sandbox: public test merchant, checked against eSewa on 2026-12-01. */
+const ESEWA_TEST = Object.freeze({
+  productCode: 'EPAYTEST',
+  secretKey: '8gBm/:&EnhH.1/q',
+  formUrl: 'https://rc-epay.esewa.com.np/api/epay/main/v2/form',
+  statusUrl: 'https://rc.esewa.com.np/api/epay/transaction/status/',
+});
+const ESEWA_LIVE_URLS = Object.freeze({
+  formUrl: 'https://epay.esewa.com.np/api/epay/main/v2/form',
+  statusUrl: 'https://epay.esewa.com.np/api/epay/transaction/status/',
+});
+
+function esewaConfig(cfg) {
+  const defaults = cfg.ESEWA_ENV === 'live' ? { ...ESEWA_LIVE_URLS } : ESEWA_TEST;
+  return Object.freeze({
+    mode: cfg.ESEWA_ENV,
+    productCode: cfg.ESEWA_PRODUCT_CODE ?? defaults.productCode,
+    secretKey: cfg.ESEWA_SECRET_KEY ?? defaults.secretKey,
+    formUrl: cfg.ESEWA_FORM_URL ?? defaults.formUrl,
+    statusUrl: cfg.ESEWA_STATUS_URL ?? defaults.statusUrl,
+  });
+}
+
 function isValidTimeZone(timeZone) {
   try {
     new Intl.DateTimeFormat('en', { timeZone });
@@ -88,6 +111,14 @@ const envSchema = z
     FCM_ENABLED: booleanString,
     FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
     FIREBASE_STORAGE_BUCKET: z.string().optional(),
+
+    // eSewa ePay v2. "test" uses eSewa's sandbox (no real money) with its
+    // public test merchant; "live" needs your own product code and key.
+    ESEWA_ENV: z.enum(['test', 'live']).default('test'),
+    ESEWA_PRODUCT_CODE: z.string().min(1).optional(),
+    ESEWA_SECRET_KEY: z.string().min(1).optional(),
+    ESEWA_FORM_URL: z.url().optional(),
+    ESEWA_STATUS_URL: z.url().optional(),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.JWT_ACCESS_SECRET === cfg.JWT_REFRESH_SECRET) {
@@ -96,6 +127,20 @@ const envSchema = z
         path: ['JWT_REFRESH_SECRET'],
         message: 'must be different from JWT_ACCESS_SECRET',
       });
+    }
+    if (cfg.ESEWA_ENV === 'live') {
+      for (const key of ['ESEWA_PRODUCT_CODE', 'ESEWA_SECRET_KEY']) {
+        if (!cfg[key]) {
+          ctx.addIssue({ code: 'custom', path: [key], message: 'is required when ESEWA_ENV=live' });
+        }
+      }
+      if (cfg.ESEWA_PRODUCT_CODE === ESEWA_TEST.productCode) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ESEWA_PRODUCT_CODE'],
+          message: 'EPAYTEST is the sandbox merchant; use your own code with ESEWA_ENV=live',
+        });
+      }
     }
     if (cfg.NODE_ENV === 'test' && !cfg.DB_NAME.endsWith('_test')) {
       ctx.addIssue({
@@ -137,6 +182,7 @@ const envSchema = z
             .filter(Boolean),
     UPLOAD_DIR_ABS: path.resolve(BACKEND_ROOT, cfg.UPLOAD_DIR),
     PUBLIC_BASE_URL: cfg.PUBLIC_BASE_URL.replace(/\/+$/, ''),
+    ESEWA: esewaConfig(cfg),
   }));
 
 /**

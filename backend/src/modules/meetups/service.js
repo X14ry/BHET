@@ -13,6 +13,7 @@ const chatService = require('../chat/service');
 const venuesRepo = require('../venues/repo');
 const profilesRepo = require('../profiles/repo');
 const notifications = require('../notifications/push');
+const feed = require('../notifications/feed');
 const { nextStatus, allowedActions } = require('./stateMachine');
 const { buildShareText } = require('./shareText');
 const repo = require('./repo');
@@ -57,13 +58,15 @@ async function announce(planId, actorId) {
   for (const userId of [actorId, otherId]) {
     hub.emitToUsers([userId], 'meetup:updated', toPlanDto(plan, userId));
   }
-  notifications.meetupUpdate({
+  const event = {
     meetupId: plan.id,
     connectionId: plan.connection_id,
     status: plan.status,
     actorId,
     recipientId: otherId,
-  });
+  };
+  await feed.recordMeetup(event);
+  notifications.meetupUpdate(event);
   return plan;
 }
 

@@ -1,3 +1,4 @@
+import 'package:bhet/core/config/app_config.dart';
 import 'package:bhet/core/l10n/app_strings.dart';
 import 'package:bhet/core/network/api_exception.dart';
 import 'package:bhet/core/router/app_router.dart';
@@ -27,8 +28,18 @@ void main() {
       expect(offline.kind, ApiErrorKind.network);
       expect(offline.message, S.networkError);
       expect(offline.isConnectivity, isTrue);
+      // The connection never opened: unreachable, not slow. Debug builds
+      // name the address and how to change it.
+      final unreachable = ApiException.fromDio(
+        _dio(DioExceptionType.connectionTimeout),
+      );
+      expect(unreachable.kind, ApiErrorKind.network);
+      expect(unreachable.isConnectivity, isTrue);
+      expect(unreachable.message, startsWith(S.cantReachServer));
+      expect(unreachable.message, contains('10.0.2.2'));
+      expect(unreachable.message, contains('--dart-define-from-file'));
+      expect(AppConfig.unreachableHint(debug: false), isNull);
       for (final type in [
-        DioExceptionType.connectionTimeout,
         DioExceptionType.receiveTimeout,
         DioExceptionType.sendTimeout,
         DioExceptionType.transformTimeout,

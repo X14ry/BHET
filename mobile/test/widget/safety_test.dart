@@ -221,8 +221,10 @@ void main() {
     await tapVisible(tester, dialogButton(S.block));
 
     await tapVisible(tester, find.text(S.tabProfile));
-    // Blocked users is in Settings (Phase 9).
+    // Blocked users: Settings -> Privacy & security.
     await tapVisible(tester, find.byTooltip(S.settings));
+    await tester.scrollUntilVisible(find.text(S.privacySecurity), 200);
+    await tapVisible(tester, find.text(S.privacySecurity));
     await tester.scrollUntilVisible(find.text(S.blockedUsers), 200);
     await tapVisible(tester, find.text(S.blockedUsers));
     expect(find.byType(BlockedUsersScreen), findsOneWidget);

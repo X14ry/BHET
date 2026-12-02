@@ -10,8 +10,9 @@ import '../../../notifications/presentation/widgets/notification_prompt.dart';
 import '../../data/models/meetup_models.dart';
 import '../../providers/meetups_providers.dart';
 import '../widgets/meetup_widgets.dart';
+import '../../../activities/presentation/widgets/activity_widgets.dart';
 
-/// "Plans" tab: open plans, soonest first. Plans are made from a chat.
+/// Plans (in the Activities tab): open meetup plans, soonest first. Plans are made from a chat.
 /// Accepted plans that have started ask for a safety check-in at the top.
 class PlansScreen extends ConsumerWidget {
   const PlansScreen({super.key});
@@ -23,6 +24,14 @@ class PlansScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text(S.tabPlans),
+        // The Activities tab's switcher: Explore, Bookings, Plans.
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(56),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(Spacing.lg, 0, Spacing.lg, Spacing.sm),
+            child: ActivitiesTabSwitcher(current: 2),
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: S.safetyCenter,

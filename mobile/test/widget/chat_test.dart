@@ -1,6 +1,8 @@
 import 'package:bhet/core/l10n/app_strings.dart';
 import 'package:bhet/core/realtime/realtime_client.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
+import 'package:bhet/core/widgets/chat_bubble.dart';
+import 'package:bhet/core/widgets/page_header.dart';
 import 'package:bhet/features/chat/presentation/screens/chat_screen.dart';
 import 'package:bhet/features/chat/providers/chat_controller.dart';
 import 'package:bhet/features/connections/presentation/screens/connections_screen.dart';
@@ -70,6 +72,9 @@ void main() {
     ]);
     // An empty chat offers conversation starters; one fills the field.
     expect(find.text(S.chatEmpty), findsOneWidget);
+    // The starters sit in a row above the field that scrolls sideways.
+    await tester.ensureVisible(find.text('Which trek is on your list?'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Which trek is on your list?'));
     await tester.pump();
     expect(
@@ -94,6 +99,8 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       isEmpty,
     );
+    // Once I have written, the starters make way.
+    expect(find.text('Which trek is on your list?'), findsNothing);
     expect(
       tester
           .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
@@ -311,6 +318,91 @@ void main() {
     await tester.tap(find.text('Hello from Sita'));
     await settleReads(tester);
     expect(find.byTooltip('${S.tabConnections}, ${S.unread(1)}'), findsNothing);
+  });
+
+  testWidgets('a run from one person is grouped under one day divider', (
+    tester,
+  ) async {
+    final backend = chatBackend();
+    await openChat(tester, backend);
+    // The chat starts with a safety tip that links to the safety center.
+    expect(find.text(S.chatSafetyTip), findsOneWidget);
+
+    backend
+      ..receive(chatId, 'First')
+      ..receive(chatId, 'Second');
+    await tester.pumpAndSettle();
+    await typeAndSend(tester, 'Mine');
+    final positions = {
+      for (final bubble in tester.widgetList<ChatBubble>(
+        find.byType(ChatBubble),
+      ))
+        bubble.text: bubble.position,
+    };
+    expect(positions, {
+      'First': BubblePosition.first,
+      'Second': BubblePosition.last,
+      'Mine': BubblePosition.single,
+    });
+    expect(find.text(S.today), findsOneWidget);
+    // The tip is still at the start of the conversation.
+    expect(find.text(S.chatSafetyTip), findsOneWidget);
+  });
+
+  testWidgets('messages from different people or days are not grouped', (
+    tester,
+  ) async {
+    final backend = chatBackend(history: 4);
+    await openChat(tester, backend);
+    expect(
+      tester
+          .widgetList<ChatBubble>(find.byType(ChatBubble))
+          .map((b) => b.position),
+      everyElement(BubblePosition.single),
+    );
+    // Not today: the divider shows the date instead.
+    expect(find.text(S.today), findsNothing);
+    expect(find.byType(ChatDayDivider), findsOneWidget);
+  });
+
+  testWidgets('Chats: "You:" before my last message, search by name', (
+    tester,
+  ) async {
+    final backend = FakeBackend(profileComplete: true);
+    backend
+      ..addConnection(cardJson(8, 'Sita'))
+      ..addConnection(
+        cardJson(9, 'Ram'),
+        lastMessage: {
+          'id': 1,
+          'body': 'See you at 5',
+          'senderId': FakeBackend.myId,
+          'createdAt': '2026-11-26T08:15:00.000Z',
+        },
+      );
+    await pumpApp(
+      tester,
+      api: backend.api,
+      store: MemoryKeyValueStore(signedInValues(profileComplete: true)),
+    );
+    await tester.pumpAndSettle();
+    await goTo(tester, '/connections');
+    expect(find.widgetWithText(PageHeader, S.chatsTitle), findsOneWidget);
+    expect(find.text(S.youSaid('See you at 5')), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'ra');
+    await tester.pump();
+    expect(find.text('Ram'), findsOneWidget);
+    expect(find.text('Sita'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zz');
+    await tester.pump();
+    expect(find.text(S.noChatsMatch('zz')), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pump();
+    expect(find.text('Ram'), findsOneWidget);
+    expect(find.text('Sita'), findsOneWidget);
   });
 
   test('client ids are unique and fit the server rule', () {

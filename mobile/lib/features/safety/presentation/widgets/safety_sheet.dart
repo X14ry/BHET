@@ -4,13 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/app_router.dart';
+import '../../../../core/widgets/safety_bottom_sheet.dart';
 import '../../data/models/safety_models.dart';
 import '../../providers/safety_providers.dart';
 
 enum _SafetyOption { hide, unmatch, block, report, tips }
 
 /// The shield button: on every profile card, the full profile and the chat
-/// app bar. One tap opens the sheet; a second tap picks the action.
+/// app bar. One tap opens the [SafetyBottomSheet]; a second tap picks the
+/// action.
 class SafetyShieldButton extends StatelessWidget {
   const SafetyShieldButton({
     super.key,
@@ -53,70 +55,46 @@ Future<void> showSafetySheet(
   Future<void> Function()? onHide,
   VoidCallback? afterEnded,
 }) async {
-  final choice = await showModalBottomSheet<_SafetyOption>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Semantics(
-                header: true,
-                child: Text(
-                  S.safetyFor(target.displayName),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (onHide != null)
-              _option(
-                context,
-                _SafetyOption.hide,
-                Icons.visibility_off_outlined,
-                S.hideOption,
-                S.hideOptionBody,
-              ),
-            if (target.connectionId != null)
-              _option(
-                context,
-                _SafetyOption.unmatch,
-                Icons.person_remove_outlined,
-                S.unmatch,
-                S.unmatchBody,
-              ),
-            _option(
-              context,
-              _SafetyOption.block,
-              Icons.block,
-              S.block,
-              S.blockBody,
-              danger: true,
-            ),
-            _option(
-              context,
-              _SafetyOption.report,
-              Icons.flag_outlined,
-              S.report,
-              S.reportBody,
-              danger: true,
-            ),
-            _option(
-              context,
-              _SafetyOption.tips,
-              Icons.health_and_safety_outlined,
-              S.safetyTips,
-              S.safetyTipsBody,
-            ),
-          ],
+  final choice = await showSafetyBottomSheet<_SafetyOption>(
+    context,
+    title: S.safetyFor(target.displayName),
+    message: S.safetySheetMessage,
+    options: [
+      if (onHide != null)
+        const SafetySheetOption(
+          value: _SafetyOption.hide,
+          icon: Icons.visibility_off_outlined,
+          title: S.hideOption,
+          subtitle: S.hideOptionBody,
         ),
+      if (target.connectionId != null)
+        const SafetySheetOption(
+          value: _SafetyOption.unmatch,
+          icon: Icons.person_remove_outlined,
+          title: S.unmatch,
+          subtitle: S.unmatchBody,
+        ),
+      const SafetySheetOption(
+        value: _SafetyOption.block,
+        icon: Icons.block_rounded,
+        title: S.block,
+        subtitle: S.blockBody,
+        danger: true,
       ),
-    ),
+      const SafetySheetOption(
+        value: _SafetyOption.report,
+        icon: Icons.flag_outlined,
+        title: S.report,
+        subtitle: S.reportBody,
+        danger: true,
+      ),
+      const SafetySheetOption(
+        value: _SafetyOption.tips,
+        icon: Icons.health_and_safety_outlined,
+        title: S.safetyTips,
+        subtitle: S.safetyTipsBody,
+      ),
+    ],
   );
   if (choice == null || !context.mounted) return;
 
@@ -178,23 +156,6 @@ Future<void> showSafetySheet(
     case _SafetyOption.tips:
       await router.push(AppRoutes.safetyCenter);
   }
-}
-
-Widget _option(
-  BuildContext context,
-  _SafetyOption value,
-  IconData icon,
-  String title,
-  String subtitle, {
-  bool danger = false,
-}) {
-  final color = danger ? Theme.of(context).colorScheme.error : null;
-  return ListTile(
-    leading: Icon(icon, color: color),
-    title: Text(title, style: TextStyle(color: color)),
-    subtitle: Text(subtitle),
-    onTap: () => Navigator.pop(context, value),
-  );
 }
 
 Future<bool> _confirm(

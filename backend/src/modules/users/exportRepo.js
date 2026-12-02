@@ -23,6 +23,7 @@ async function collect(userId, db = pool) {
     blocks,
     reports,
     audit,
+    verification,
   ] = await Promise.all([
     query(
       `SELECT p.display_name, p.gender, p.bio, p.intention, p.show_area, p.profile_complete,
@@ -107,6 +108,12 @@ async function collect(userId, db = pool) {
       [userId],
       db,
     ),
+    query(
+      `SELECT status, selfie_done_at, id_document_done_at, submitted_at, reviewed_at
+       FROM identity_verifications WHERE user_id = ?`,
+      [userId],
+      db,
+    ),
   ]);
   return {
     profile: profile[0] || null,
@@ -122,6 +129,7 @@ async function collect(userId, db = pool) {
     blocks,
     reports,
     audit,
+    verification: verification[0] || null,
   };
 }
 

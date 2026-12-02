@@ -13,10 +13,14 @@ This document matches the code: the route index below is generated from the Expr
 
 | Method | Path | Access |
 | --- | --- | --- |
+| GET | `/activities` | user |
+| GET | `/activities/:id` | user |
+| POST | `/activities/:id/bookings` | user |
 | GET | `/admin/reports` | admin |
 | PATCH | `/admin/reports/:id` | admin |
 | POST | `/admin/users/:id/suspend` | admin |
 | POST | `/admin/users/:id/unsuspend` | admin |
+| PATCH | `/admin/users/:id/verification` | admin |
 | POST | `/auth/change-password` | user |
 | POST | `/auth/forgot-password` | none |
 | POST | `/auth/login` | none |
@@ -39,10 +43,20 @@ This document matches the code: the route index below is generated from the Expr
 | POST | `/interactions` | user |
 | GET | `/me` | user |
 | DELETE | `/me` | user |
+| GET | `/me/availability` | user |
+| PUT | `/me/availability` | user |
+| GET | `/me/bookings` | user |
+| GET | `/me/bookings/:id` | user |
+| POST | `/me/bookings/:id/cancel` | user |
 | POST | `/me/device-token` | user |
 | DELETE | `/me/device-token` | user |
 | GET | `/me/export` | user |
 | PUT | `/me/interests` | user |
+| GET | `/me/notifications` | user |
+| PATCH | `/me/notifications/:id/read` | user |
+| POST | `/me/notifications/read-all` | user |
+| GET | `/me/payments/:id` | user |
+| POST | `/me/payments/:id/verify` | user |
 | POST | `/me/photos` | user |
 | DELETE | `/me/photos/:id` | user |
 | PUT | `/me/photos/order` | user |
@@ -52,6 +66,11 @@ This document matches the code: the route index below is generated from the Expr
 | GET | `/me/trusted-contacts` | user |
 | POST | `/me/trusted-contacts` | user |
 | DELETE | `/me/trusted-contacts/:id` | user |
+| GET | `/me/verification` | user |
+| POST | `/me/verification/steps/:step` | user |
+| POST | `/me/verification/submit` | user |
+| GET | `/me/wallet` | user |
+| POST | `/me/wallet/top-up` | user |
 | GET | `/meetups` | user |
 | GET | `/meetups/:id` | user |
 | PATCH | `/meetups/:id` | user |
@@ -61,6 +80,8 @@ This document matches the code: the route index below is generated from the Expr
 | GET | `/meta/icebreakers/random` | none |
 | GET | `/meta/interests` | none |
 | GET | `/meta/report-reasons` | none |
+| GET | `/payments/esewa/failure` | none |
+| GET | `/payments/esewa/success` | none |
 | POST | `/safety/block` | user |
 | DELETE | `/safety/block/:userId` | user |
 | GET | `/safety/blocks` | user |
@@ -818,6 +839,191 @@ Body: `{ "name": "Didi", "phone": "+977 981-234 5678", "email": "optional" }`. A
 
 `204`. Someone else's id → `404 TRUSTED_CONTACT_NOT_FOUND`.
 
+## Activities and bookings
+
+Curated group activities at public venues (seeded by `db/seeds/003_activities.sql`). Each has a weekly schedule in Nepal time (UTC+05:45); the API lists the **sessions** of the next 28 days that start at least one hour from now. Prices are whole Nepali rupees (`priceNpr`, 0 = free). A session's `spotsLeft` is its capacity minus confirmed bookings and live eSewa holds.
+
+### `GET /activities?category=&fitsMyTime=true` (user)
+
+`category` is `OUTDOORS`, `FOOD`, `GAMES`, `CULTURE` or `SPORTS`. `fitsMyTime=true` keeps activities with a session in your free slots (see `GET /me/availability`). `200` →
+
+```json
+[
+  {
+    "id": 1,
+    "title": "Sunset trails",
+    "summary": "An easy evening walk through the garden, then tea together.",
+    "category": "OUTDOORS",
+    "hostName": "BHET Community",
+    "priceNpr": 300,
+    "capacity": 12,
+    "durationMinutes": 90,
+    "imageKey": "sunset",
+    "venue": {
+      "id": 1,
+      "name": "Garden of Dreams",
+      "category": "PARK",
+      "area": "Thamel",
+      "city": "Kathmandu"
+    },
+    "nextSession": { "startsAt": "2026-12-05T10:45:00.000Z", "spotsLeft": 12 },
+    "goingCount": 0,
+    "fitsMyTime": false
+  }
+]
+```
+
+### `GET /activities/:id` (user)
+
+The list item plus `description`, the venue's `publicNote`, `latitude` and `longitude` (a public place, for the map), `sessions` (`[{ "startsAt", "spotsLeft", "fitsMyTime" }]`), `connectionsGoing` (your active connections with a place in an upcoming session: `userId`, `displayName`, `photoUrl`) and `myBookings` (your upcoming places: `id`, `reference`, `startsAt`, `status`). Unknown → `404 ACTIVITY_NOT_FOUND`.
+
+### `POST /activities/:id/bookings` (user)
+
+Body:
+
+```json
+{
+  "startsAt": "2026-12-05T10:45:00.000Z",
+  "attendeeName": "Asha",
+  "contactPhone": "+977 9812345678",
+  "notes": "optional, up to 300 characters",
+  "consent": true,
+  "method": "ESEWA"
+}
+```
+
+`startsAt` must be one of the activity's sessions (`422 INVALID_SESSION`). `consent` must be `true`. `method` is `FREE` for free activities, otherwise `WALLET` or `ESEWA` (`422 INVALID_PAYMENT_METHOD`). In one transaction, with the activity row locked so the last place can't be taken twice:
+
+- `FREE`: the booking is `CONFIRMED`.
+- `WALLET`: the price is taken from the wallet (`409 INSUFFICIENT_BALANCE`), `CONFIRMED`.
+- `ESEWA`: `PENDING_PAYMENT`, holding the place for 15 minutes (`holdExpiresAt`), with a pending payment. The response's `checkout` is the signed eSewa form (see [Payments and wallet](#payments-and-wallet-esewa)).
+
+`201` → `{ "booking": {...}, "checkout": null | {...} }`. Already booked → `409 ALREADY_BOOKED`; no places left → `409 SESSION_FULL`. A booking has `reference` (e.g. `BH-7K3P9Q`), `status`, `startsAt`, `amountNpr`, `activity`, `venue`, `payment` (`id`, `method`, `status`, plus `providerRef`, `transactionUuid`, `paidAt` in detail), `canCancel`, and in detail the attendee fields, `confirmedAt`, `cancelledAt`, `holdExpiresAt`.
+
+Booking `status`: `PENDING_PAYMENT`, `CONFIRMED`, `CANCELLED`, or `EXPIRED` (an eSewa hold that ran out; a payment that completes later is still honoured if there is room, otherwise refunded to the wallet).
+
+### `GET /me/bookings` (user)
+
+Your bookings, latest session first (up to 100).
+
+### `GET /me/bookings/:id` (user)
+
+One booking with its receipt details. Someone else's → `404 BOOKING_NOT_FOUND`.
+
+### `POST /me/bookings/:id/cancel` (user)
+
+A pending booking any time; a confirmed one up to 24 hours before it starts (`409 CANNOT_CANCEL` after that). A paid booking is refunded **to the wallet**. `200` → the booking.
+
+### `GET /me/availability` (user)
+
+"When I'm free": `{ "slots": [{ "date": "2026-12-05", "part": "EVENING" }] }` from today on. `part` is `MORNING` (before 12:00), `AFTERNOON` (before 17:00) or `EVENING`, in Nepal time.
+
+### `PUT /me/availability` (user)
+
+Body `{ "slots": [...] }` replaces all your slots (duplicates ignored). Days must be from today to 60 days ahead (`422`). `200` → the saved slots.
+
+## Payments and wallet (eSewa)
+
+Paid bookings and wallet top-ups use **eSewa ePay v2**. With `ESEWA_ENV=test` (the default) they run in eSewa's sandbox with the public test merchant `EPAYTEST`: no real money (test login `9806800001` / `Nepal@123`, token `123456`). `ESEWA_ENV=live` needs your own `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY`.
+
+1. The API returns `checkout`: `{ "formUrl", "successUrl", "failureUrl", "fields", "testMode" }`. `fields` are signed on the server: `signature` = base64(HMAC-SHA256(secret, "total_amount=…,transaction_uuid=…,product_code=…")). The secret never reaches the app.
+2. The app posts `fields` to `formUrl` in a WebView; the payer pays on eSewa.
+3. eSewa sends the payer to `successUrl?data=<base64 JSON>` (or `failureUrl`). The app stops there and calls `POST /me/payments/:id/verify`.
+4. The server checks the `data` signature, then asks eSewa's status API. **Only eSewa's `COMPLETE` with the right amount marks a payment paid**; then the booking is confirmed or the wallet credited, exactly once.
+
+### `GET /me/payments/:id` (user)
+
+`200` → `{ "id", "purpose": "BOOKING" | "TOP_UP", "bookingId", "method": "ESEWA" | "WALLET", "amountNpr", "status": "PENDING" | "COMPLETE" | "FAILED", "transactionUuid", "providerRef", "completedAt", "createdAt" }`. Someone else's → `404 PAYMENT_NOT_FOUND`.
+
+### `POST /me/payments/:id/verify` (user)
+
+Body `{ "data": "<from the success URL, optional>", "outcome": "success" | "failure" }`. A `data` that is not validly signed for this payment → `400 INVALID_PAYMENT_DATA`. Then eSewa's status decides: `COMPLETE` → paid (an amount that does not match → `409 PAYMENT_MISMATCH`); with `outcome: "failure"`, `NOT_FOUND`/`CANCELED` → `FAILED` and a waiting booking is cancelled; anything else leaves it `PENDING` (check again later). `200` → the payment.
+
+### `GET /payments/esewa/success` (public)
+
+Where eSewa sends the payer after paying (`?data=`). Works without a session: it does the same checks as verify and shows a short page ("Payment received" / "Payment not confirmed"). A forged `data` changes nothing.
+
+### `GET /payments/esewa/failure` (public)
+
+Where eSewa sends the payer after cancelling. Changes nothing; shows "Payment not completed".
+
+### `GET /me/wallet` (user)
+
+`200` → `{ "balanceNpr": 600, "paymentMode": "TEST" | "LIVE", "transactions": [{ "id", "type": "TOP_UP" | "PAYMENT" | "REFUND", "amountNpr", "description", "bookingId", "paymentId", "createdAt" }] }` (newest 50; payments are negative).
+
+### `POST /me/wallet/top-up` (user)
+
+Body `{ "amountNpr": 1000 }` (whole rupees, 100 to 25,000). `201` → `{ "payment", "checkout" }`, paid through eSewa as above.
+
+## Notifications (in-app list)
+
+Every event BHET would push (see [Push](#push-notifications)) is also saved for the in-app Notifications screen, whether or not Firebase push is on. Texts follow the push rule: never message text, exact times or places. They are built when the list is read, so names are current. New messages in one chat share one unread row (`count` goes up), and reading that chat (`POST /connections/:id/read` or `chat:read`) marks it read. Rows about a connection that has ended (unmatched, blocked) are hidden. Deleting either account removes the rows about it (cascade).
+
+### `GET /me/notifications` (user)
+
+The newest 50, newest first. `200` →
+
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "type": "CHAT_MESSAGE",
+      "title": "New message",
+      "body": "Sita sent you 2 messages",
+      "count": 2,
+      "connectionId": 5,
+      "meetupId": null,
+      "meetupStatus": null,
+      "actor": { "userId": 8, "displayName": "Sita" },
+      "read": false,
+      "readAt": null,
+      "createdAt": "..."
+    }
+  ],
+  "meta": { "unreadCount": 1 }
+}
+```
+
+`type` is `CHAT_MESSAGE`, `NEW_CONNECTION`, `MEETUP` (with `meetupStatus`) or `SAFETY_CHECKIN`; the ids say which chat or plan to open (the same mapping as push `data`).
+
+### `PATCH /me/notifications/:id/read` (user)
+
+`200` → `{ "id": 12, "read": true, "unreadCount": 0 }`. Idempotent. Someone else's id → `404 NOTIFICATION_NOT_FOUND`.
+
+### `POST /me/notifications/read-all` (user)
+
+`200` → `{ "updated": 3, "unreadCount": 0 }`.
+
+## Identity verification (demo)
+
+**Demo verification: not real ID checking.** No photo or document is uploaded or stored: the user only confirms two steps (a selfie and a photo ID) and submits, and a moderator then sets the result with [`PATCH /admin/users/:id/verification`](#patch-adminusersidverification-admin). Every response has `"demo": true` so the app can label it. No row means `NOT_STARTED`.
+
+`NOT_STARTED` → (both steps, submit) → `PENDING` → `VERIFIED` or `REJECTED`. A rejection clears both steps, so the user does them again and resubmits.
+
+### `GET /me/verification` (user)
+
+`200` →
+
+```json
+{
+  "status": "NOT_STARTED",
+  "selfieDoneAt": null,
+  "idDocumentDoneAt": null,
+  "submittedAt": null,
+  "reviewedAt": null,
+  "demo": true
+}
+```
+
+### `POST /me/verification/steps/:step` (user)
+
+`step` is `selfie` or `id-document` (otherwise `422 VALIDATION_ERROR`). Records the step as done now; `200` → the verification. While `PENDING` → `409 VERIFICATION_PENDING`; once `VERIFIED` → `409 ALREADY_VERIFIED`.
+
+### `POST /me/verification/submit` (user)
+
+`200` → the verification with `status: "PENDING"`. Idempotent while pending. A missing step → `422 VERIFICATION_INCOMPLETE`; already verified → `409 ALREADY_VERIFIED`.
+
 ## Safety
 
 Block, report and hide are reachable from every profile card and chat (the app's shield menu). Hide is `POST /interactions` with `type: "HIDE"`.
@@ -857,7 +1063,7 @@ Body: `{ "userId": 31, "reason": "LOCATION_PRESSURE", "details": "optional, up t
 
 All your data as one JSON download (`Content-Disposition: attachment`), format `bhet-export-v1`. It contains:
 
-- account, profile, interests, photos, preferences, trusted contacts
+- account, profile, interests, photos, preferences, trusted contacts, identity verification status (demo), notifications (type, ids and dates), bookings, availability, payments and the wallet ledger
 - devices (platform and dates only)
 - interactions you made
 - connections and all their messages, meetups
@@ -918,6 +1124,10 @@ Body: `{ "status": "REVIEWING" }`. Records `reviewedBy` and `reviewedAt`.
 ### `POST /admin/users/:id/unsuspend` (admin)
 
 Reinstates the account (`status: "ACTIVE"`).
+
+### `PATCH /admin/users/:id/verification` (admin)
+
+Body: `{ "status": "VERIFIED" }` or `{ "status": "REJECTED" }`. Decides a `PENDING` [demo verification](#identity-verification-demo); `REJECTED` clears both steps. `200` → `{ "userId": 31, "status": "VERIFIED", ..., "demo": true }`. Audited (`VERIFICATION_REVIEW`). Nothing pending → `409 VERIFICATION_NOT_PENDING`; your own account → `422 CANNOT_MODERATE_SELF`.
 
 ```bash
 # as a moderator (TOKEN = an admin's access token)

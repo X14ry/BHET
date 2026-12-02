@@ -38,7 +38,7 @@
             android:resource="@drawable/ic_stat_bhet" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_color"
-            android:resource="@color/bhet_indigo" />
+            android:resource="@color/bhet_pink" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="updates" />

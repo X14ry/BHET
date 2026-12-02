@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_strings.dart';
 import '../theme/spacing.dart';
+import 'bhet_button.dart';
 
 /// Scrollable, width-limited page body. Scrolling (instead of fixed layouts)
 /// keeps every form usable at 200% text size and with the keyboard open.
@@ -48,18 +49,12 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: isLoading ? '$label, ${S.loading}' : null,
-      child: FilledButton(
-        onPressed: isLoading ? null : onPressed,
-        child: isLoading
-            ? const SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : Text(label, textAlign: TextAlign.center),
-      ),
+    return BhetButton.primary(
+      label: label,
+      onPressed: onPressed,
+      isLoading: isLoading,
+      // Callers already stretch it (forms use a stretched Column).
+      expand: false,
     );
   }
 }

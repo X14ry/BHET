@@ -9,6 +9,7 @@ import 'package:bhet/features/safety/presentation/screens/trusted_contacts_scree
 import 'package:bhet/features/settings/presentation/screens/about_screen.dart';
 import 'package:bhet/features/settings/presentation/screens/delete_account_screen.dart';
 import 'package:bhet/features/settings/presentation/screens/export_data_screen.dart';
+import 'package:bhet/features/settings/presentation/screens/privacy_security_screen.dart';
 import 'package:bhet/features/settings/presentation/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,18 +62,12 @@ void main() {
       S.sectionAccount,
       S.editProfileTitle,
       S.preferencesTitle,
-      S.changePassword,
-      S.sectionPrivacy,
-      S.showArea,
       S.safety,
-      S.trustedContacts,
-      S.blockedUsers,
+      S.privacySecurity,
+      S.safetyCenter,
       S.notificationSettings,
       S.appearance,
       S.themeDark,
-      S.yourData,
-      S.exportData,
-      S.deleteAccount,
       S.aboutTitle,
       S.logOut,
     ]) {
@@ -81,6 +76,9 @@ void main() {
         100,
         scrollable: find.byType(Scrollable).first,
       );
+      // scrollUntilVisible jumps without laying out; without this frame the
+      // next drag can skip a short row.
+      await tester.pump();
       expect(find.text(label), findsWidgets, reason: label);
     }
   });
@@ -118,11 +116,45 @@ void main() {
     );
   });
 
+  testWidgets('Settings opens Privacy & security with every row', (
+    tester,
+  ) async {
+    await pumpAt(
+      tester,
+      FakeBackend(profileComplete: true),
+      '/profile/settings',
+    );
+    await tapInList(tester, find.text(S.privacySecurity));
+    expect(find.byType(PrivacySecurityScreen), findsOneWidget);
+    for (final label in [
+      S.sectionPrivacy,
+      S.showArea,
+      S.noGps,
+      S.sectionSecurity,
+      S.changePassword,
+      S.identityVerification,
+      S.verificationNotVerified, // the row says the current status
+      S.trustedContacts,
+      S.blockedUsers,
+      S.yourData,
+      S.exportData,
+      S.deleteAccount,
+    ]) {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+  });
+
   testWidgets('privacy: hiding the neighbourhood saves showArea', (
     tester,
   ) async {
     final backend = FakeBackend(profileComplete: true);
-    await pumpAt(tester, backend, '/profile/settings');
+    await pumpAt(tester, backend, '/privacy');
     expect(find.textContaining('Jawalakhel, Lalitpur'), findsOneWidget);
     await tapInList(tester, find.text(S.showArea));
     expect(backend.showArea, isFalse);
@@ -242,7 +274,7 @@ void main() {
       ..addConnection(cardJson(8, 'Sita'));
     backend.receive(500, 'Namaste!');
     final platform = TestPlatform();
-    await pumpAt(tester, backend, '/profile/settings', platform: platform);
+    await pumpAt(tester, backend, '/privacy', platform: platform);
     await tapInList(tester, find.text(S.exportData));
     expect(find.byType(ExportDataScreen), findsOneWidget);
     expect(find.text(S.exportWarning), findsOneWidget);
@@ -316,7 +348,7 @@ void main() {
       final store = await pumpAt(
         tester,
         backend,
-        '/profile/settings',
+        '/privacy',
         platform: platform,
       );
       await tapInList(tester, find.text(S.deleteAccount));

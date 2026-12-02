@@ -7,6 +7,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form_widgets.dart';
+import '../../../../core/widgets/entry_page.dart';
 import '../../providers/auth_forms.dart';
 import '../widgets/auth_widgets.dart';
 
@@ -44,40 +45,27 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(forgotPasswordFormProvider);
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: () => context.go(AppRoutes.login)),
-        title: const Text(S.forgotTitle),
-      ),
-      body: FormPage(
-        children: [
-          Semantics(
-            header: true,
-            child: Text(
-              S.forgotTitle,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
+    return EntryPage(
+      onBack: () => context.go(AppRoutes.login),
+      title: S.forgotTitle,
+      subtitle: S.forgotBody,
+      children: [
+        ApiErrorBanner(error: state.error, fieldPaths: const ['email']),
+        Form(
+          key: _formKey,
+          child: EmailField(
+            controller: _email,
+            validator: Validators.email,
+            errorText: serverFieldError(state.error, 'email'),
           ),
-          const SizedBox(height: Spacing.sm),
-          const Text(S.forgotBody),
-          const SizedBox(height: Spacing.lg),
-          ApiErrorBanner(error: state.error, fieldPaths: const ['email']),
-          Form(
-            key: _formKey,
-            child: EmailField(
-              controller: _email,
-              validator: Validators.email,
-              errorText: serverFieldError(state.error, 'email'),
-            ),
-          ),
-          const SizedBox(height: Spacing.lg),
-          PrimaryButton(
-            label: S.sendCode,
-            onPressed: _submit,
-            isLoading: state.isLoading,
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Spacing.lg),
+        PrimaryButton(
+          label: S.sendCode,
+          onPressed: _submit,
+          isLoading: state.isLoading,
+        ),
+      ],
     );
   }
 }

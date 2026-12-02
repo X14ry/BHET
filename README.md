@@ -13,7 +13,7 @@ University project: CIS099-2 Mobile Application Development (Option 1: build and
 
 > **Privacy principle:** exact coordinates are never sent to other users. They see only an area label (for example "Lalitpur") and a distance band ("within 5 km"). The app does not request GPS permission.
 
-**Contents:** [Architecture](#architecture) · [Data model](#data-model) · [Repository layout](#repository-layout) · [1. Prerequisites](#1-prerequisites) · [2. Database](#2-database) · [3. Backend](#3-backend) · [4. Mobile app](#4-mobile-app) · [Real phone](#running-on-a-real-android-phone) · [Release APK](#release-apk) · [5. Demo script](#5-demo-script-the-5-evaluation-tasks) · [6. Quality gates](#6-quality-gates) · [7. Security notes](#7-security-notes) · [8. Known limitations](#8-known-limitations) · [9. Build phases](#9-build-phases) · [10-11. Design decisions](#10-design-decisions-phase-0) · [12. Troubleshooting](#12-troubleshooting)
+**Contents:** [Architecture](#architecture) · [Data model](#data-model) · [Repository layout](#repository-layout) · [1. Prerequisites](#1-prerequisites) · [2. Database](#2-database) · [3. Backend](#3-backend) · [4. Mobile app](#4-mobile-app) · [Real phone](#running-on-a-real-android-phone) · [Release APK](#release-apk) · [5. Demo script](#5-demo-script-the-5-evaluation-tasks) · [6. Quality gates](#6-quality-gates) · [7. Security notes](#7-security-notes) · [8. Known limitations](#8-known-limitations) · [9. Build phases](#9-build-phases) · [10-11. Design decisions](#10-design-decisions-phase-0) · [UI redesign](#ui-redesign-figma-steps-1-8) · [12. Troubleshooting](#12-troubleshooting)
 
 ---
 
@@ -287,12 +287,13 @@ bhet/
     │   ├── core/                 config, network, storage, theme, router, utils, widgets
     │   └── features/<feature>/   data/(models, repository) · providers/ · presentation/(screens, widgets)
     ├── test/                     unit/ + widget/ + integration/ (live, opt-in) + helpers/ (fakes)
-    ├── tool/generate_icons.dart  draws the app icon and launch images (dart run tool/generate_icons.dart)
+    ├── tool/generate_icons.dart  draws the icon and splash source images (assets/branding/)
+    ├── tool/screenshots/         renders every screen to docs/screens/ (the redesign checklist)
     └── android/ ios/
 ```
 
-Backend modules: `auth users profiles preferences discovery interactions connections chat meetups venues safety trustedContacts notifications admin meta health`.
-Mobile features: `onboarding auth profile preferences discovery connections chat meetups safety settings notifications`.
+Backend modules: `auth users profiles preferences discovery interactions connections chat meetups venues safety trustedContacts notifications verification activities payments admin meta health`.
+Mobile features: `onboarding auth profile preferences discovery connections chat meetups activities safety verification settings notifications` (plus `dev`, the component gallery, left out of release builds).
 
 ---
 
@@ -410,11 +411,14 @@ flutter test
    ```powershell
    New-NetFirewallRule -DisplayName "BHET API 4000" -Direction Inbound -Protocol TCP -LocalPort 4000 -Action Allow -Profile Private
    ```
-6. Run the app:
+6. Run the app. Copy `mobile/config/dev.example.json` to `mobile/config/dev.json` (git-ignored), put your laptop's IP in it, then:
    ```bash
+   flutter run --dart-define-from-file=config/dev.json
+   # or, without the file:
    flutter run --dart-define=API_BASE_URL=http://<laptop-ip>:4000/api/v1
    ```
-   On the **Android emulator**, use `http://10.0.2.2:4000/api/v1` instead (10.0.2.2 is the emulator's alias for the host machine).
+   **Always pass one of these on a real phone.** Without them the app uses `http://10.0.2.2:4000/api/v1`, which only exists inside the Android emulator (it is the emulator's alias for the host machine). On a phone, every request then waits until it times out. A debug build says so: "Can't reach the BHET server … This build uses http://10.0.2.2:4000, which only works in the Android emulator."
+   On the **Android emulator**, a plain `flutter run` is enough.
 7. **Check it works:** register a new account. With `NODE_ENV=development` the 6-digit code is shown in the app ("Development build: your code is …") and printed in the backend console. Verify, then log in; a new account goes to the four-step profile setup, then preferences, then Discover. You can also log in straight away as a demo user (`demo01@demo.bhet.test` / `BhetDemo2026`), whose profile is complete, so they land on Discover.
 
 If the app says it can't reach BHET:
@@ -487,7 +491,7 @@ They appear in each other's Discover stack, usually within the first five cards.
 | 2 | **View why-shown** | **Discover** tab: read the card. Tap the card to open the full profile, then go back. Tap **Pass** until **Bibek** shows, then tap **Like**: **It's mutual!** shows the conversation starters. Tap **Say hello**. | "Why you're seeing this" (for example "You both chose Friends. You are both in Kathmandu.") is built on the server from real data only. Location is only "Area, City" plus a distance band, never coordinates. |
 | 3 | **Plan a public meetup** | In the chat with Bibek: calendar icon (**Plan a meetup**) → pick a venue (filter by area or category) → date and time → optional note → **Send proposal**. | "Exact location is never shared. Choose a public venue." There is no address field, only seeded public venues. The plan shows "Waiting for their answer". |
 | 4 | **Share plan with a trusted contact** | **Profile** → **Log out**, log in as `demo03` (Bibek). **Profile** → gear (**Settings**) → **Trusted contacts** → **Add a trusted contact** (for example "Didi", any phone number) → **Save contact**. Back to the **Plans** tab → the plan → **Accept** → **Share my plan**. | The trusted contact is suggested; the phone's share sheet opens with a plain-text summary (venue, time, partner's first name). BHET sends nothing itself and never tracks anyone. |
-| 5 | **Find block and report** | Still as Bibek. **Discover**: the **shield** on any card → **Report** → choose a reason → **Send report** ("Also block" is on by default). Then **Connections** → Aarav's chat → **shield** in the app bar → **Block** → confirm. | Safety is at most 2 taps from every card and every chat. The blocked person is not told (Aarav's chat simply ends). **Settings** → **Blocked users** lists both, with **Unblock**. |
+| 5 | **Find block and report** | Still as Bibek. **Discover**: the **shield** on any card → **Report** → choose a reason → **Send report** ("Also block" is on by default). Then **Chats** → Aarav's chat → **shield** in the app bar → **Block** → confirm. | Safety is at most 2 taps from every card and every chat. The blocked person is not told (Aarav's chat simply ends). **Profile** → **Privacy & security** → **Blocked users** lists both, with **Unblock**. |
 
 **Optional extras if time allows:**
 
@@ -511,7 +515,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 | Backend lint | `cd backend && npm run lint` | ESLint 0 warnings, Prettier clean |
 | Backend tests | `npm test` | all Jest suites pass (needs MySQL; recreates `bhet_test`) |
 | Dependencies | `npm audit` | `found 0 vulnerabilities` |
-| Clean database | `npm run db:reset` (or `migrate` + `seed` on an empty DB) | 3 migrations applied, 2 seed files, 40 demo users |
+| Clean database | `npm run db:reset` (or `migrate` + `seed` on an empty DB) | 6 migrations applied, 3 seed files, 40 demo users, 7 activities |
 | Server | `npm run dev`, then `curl http://localhost:4000/api/v1/health` | `{"data":{"status":"ok","db":"up"}}` |
 | Smoke test | `npm run smoke` (server running) | `SMOKE TEST PASSED (9 steps)`: register 2 → profiles → mutual like → socket message → meetup proposed + accepted → block → hidden from discovery ([details](backend/tests/smoke.md)) |
 | Mobile packages | `cd mobile && flutter pub get` | resolves |
@@ -520,7 +524,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 | Release build | `flutter build apk --release --dart-define=API_BASE_URL=...` | `app-release.apk` built |
 | Device | `flutter run --dart-define=API_BASE_URL=...` on a phone | the [demo script](#5-demo-script-the-5-evaluation-tasks) works |
 
-**Results of the final run (Phase 10, 2026-11-29)** are in the [Phase 10 notes](#phase-10-hardening-and-handover). Every gate passed except the device run, which could not be done here (see [Known limitations](#8-known-limitations)).
+**Results:** the Phase 10 run (2026-11-29) is in the [Phase 10 notes](#phase-10-hardening-and-handover). The latest mobile run (2026-12-02, after the redesign) is in the [STEP 8 notes](#step-8-polish): analyzer clean, 355 tests passed, debug APK built. The latest backend run is from STEP 7 (2026-12-01): 418 tests passed. The device gate is still open (see [Known limitations](#8-known-limitations)).
 
 ---
 
@@ -553,15 +557,17 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 
 **Not verified in this project's build environment:**
 
-- **The app was never run on a physical phone here.** No phone was connected, and `flutter doctor` reported missing Android cmdline-tools and SDK licences, which were not accepted on the owner's behalf. Everything else is verified: the analyzer, 247 widget and unit tests, 18 live tests against the real backend, the smoke test, and the debug and release APK builds. Follow [Running on a real Android phone](#running-on-a-real-android-phone) and the [demo script](#5-demo-script-the-5-evaluation-tasks) once to confirm before the evaluation.
+- **The full demo script has not been walked through on a phone since the redesign.** During the redesign the app was installed and run on a physical Android phone (a Realme RMX3151, over wireless debugging); the latest build (STEP 8, 2026-12-02) installs and opens there. Everything else is verified: the analyzer, 355 widget and unit tests, 418 backend tests (STEP 7), the debug APK build, and the smoke test (last run in Phase 10, before the redesign). Follow [Running on a real Android phone](#running-on-a-real-android-phone) and the [demo script](#5-demo-script-the-5-evaluation-tasks) once before the evaluation.
+- **No eSewa payment has been completed on a phone yet.** The payment flow is tested with a fake eSewa page, and the sandbox was checked from the server side (the form is accepted, the status API answers). Paying for real in the sandbox needs the eSewa test login in the app's payment page; see [Payments: eSewa](#payments-esewa-test-mode-by-default).
 - **Push notifications were not tested end to end**, because no Firebase project is configured. The backend sender is tested with a fake transport, the app side with fakes. Without Firebase, notifications appear only while the app is open or recently used.
 - **iOS** was never built (no Mac). The code is iOS-compatible, and `Info.plist` has the needed texts.
 
 **MVP scope (by design, see the master prompt):**
 
-- **No real identity or age verification.** The 18+ gate uses the declared date of birth, checked on the phone and again on the server.
+- **No real identity or age verification.** The 18+ gate uses the declared date of birth, checked on the phone and again on the server. The Identity verification screen is a labelled demo: nothing is uploaded, and a moderator sets the status through the admin API.
 - **No email provider.** Verification and reset codes are simulated: printed to the server console and returned as `devOtp` **only** when `NODE_ENV=development`. In production nobody could verify an email until a provider is added (`backend/src/utils/otp.js`).
-- **No payments, ads, AI matching, live GPS tracking, calls, photo moderation AI or social login.**
+- **Payments are eSewa only** (paid activities and wallet top-ups), in eSewa's sandbox by default. There are no cards and no payouts to hosts.
+- **No ads, AI matching, live GPS tracking, calls, photo moderation AI or social login.**
 - **Admin moderation has no screen.** It uses curl only (`docs/API.md` → Admin). Reports are reviewed by a person.
 - **English only.** All strings are in `lib/core/l10n/app_strings.dart`, ready for Nepali.
 
@@ -593,6 +599,7 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 | 8 | Flutter chat, meetups, safety | ✅ Done (device run: see Phase 6 notes) |
 | 9 | Flutter settings, notifications, polish | ✅ Done (device run: see Phase 6 notes) |
 | 10 | Hardening and handover | ✅ Done (device run: see [Known limitations](#8-known-limitations)) |
+| UI | Figma redesign, STEPs 1-8 (pink + teal theme, activities and eSewa booking, polish) | ✅ Done (see [UI redesign](#ui-redesign-figma-steps-1-8)) |
 
 ---
 
@@ -621,6 +628,16 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 ### Moderator (admin) access
 
 There is no admin screen, and no API that grants the role. Register an account normally, then run `npm run make-admin -- you@example.com`. Its access token now works on `/api/v1/admin/*`; curl examples are in `docs/API.md` → *Admin*.
+
+### Payments: eSewa (test mode by default)
+
+Paid activities and wallet top-ups use **eSewa ePay v2**. Out of the box (`ESEWA_ENV=test`) they run in eSewa's **sandbox**: no real money, and nothing to configure. Checked against eSewa's sandbox on 2026-12-01.
+
+1. In the app: **Activities** → a paid activity (e.g. *Sunset trails*) → **Book a place** → … → **Pay** → **eSewa**, or **Profile** → **Wallet** → **Top up**.
+2. On the eSewa page log in with the sandbox account **9806800001** (also 9806800002–5), password **Nepal@123**, then token **123456**.
+3. eSewa sends you back to the app, the server checks the payment with eSewa's status API, and the booking is confirmed (or the wallet credited).
+
+The phone must reach `PUBLIC_BASE_URL` (eSewa returns the payer there). The server signs the form; the secret key never reaches the app. For real payments set `ESEWA_ENV=live`, `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY` from your eSewa merchant account. Details: `backend/docs/API.md` → *Payments and wallet (eSewa)*.
 
 ### Push notifications (optional)
 
@@ -751,7 +768,7 @@ There is no email provider. With `NODE_ENV=development` each verification or res
   - **"Seen":** receipts are sent while the chat is open.
   - **Catch-up:** after a reconnect the app re-joins the room and reloads the newest page, so messages sent while offline appear.
   - **A chat that ends while open** says why (unmatched, blocked by you, or the other person is unavailable) and closes the composer.
-  - **Live lists:** the connections list and the unread badge on the Connections tab update from socket events.
+  - **Live lists:** the connections list and the unread badge on the Chats tab update from socket events.
   - **Plain text:** message text is always shown as plain text.
 - **Plans tab and meetups.**
   - **Planner:** it says "Exact location is never shared. Choose a public venue." and has no address field. You pick from the seeded venues, filtered by area (your own area first) and category. Time defaults to tomorrow at 4 pm, and must be between 15 minutes and 90 days ahead. It is sent in UTC, because the server needs a time zone.
@@ -829,7 +846,7 @@ There is no email provider. With `NODE_ENV=development` each verification or res
   - If check-ins are switched off, the prompt never opens by itself, but the Plans card stays.
 - **Offline:** while the phone has no network, a banner (icon + text) sits above every screen and screen readers announce it. Screens keep what they show, and failed requests still say "Can't reach BHET" with Try again.
 - **Dark mode:** the theme already had light and dark variants. Now it can be chosen in Settings, and contrast is checked in both themes.
-- **App icon and launch screen:**
+- **App icon and launch screen** (replaced in the redesign: white mark on pink, see [STEP 8](#step-8-polish)):
   - **The mark:** two interlocking rings, teal for Friends and pink for Dating, on the indigo brand colour.
   - **Android 8+** uses a vector adaptive icon, with a monochrome layer for themed icons on Android 13+. Android 7 and iOS use PNGs drawn by `mobile/tool/generate_icons.dart`, which has no image tools or extra packages.
   - **Launch screen:** the native one (Android 7-11 layer-list, the Android 12+ splash API, the iOS storyboard) shows the mark on indigo, and the in-app splash continues it.
@@ -866,6 +883,78 @@ There is no email provider. With `NODE_ENV=development` each verification or res
   - Mobile: `flutter analyze` no issues; `flutter test` **247 passed** (36 new; the 19 live tests are skipped by default); live tests against the real backend 18 passed, plus the 6-second-token test, skipped as before because it needs a specially configured server.
   - `flutter build apk --release --dart-define=API_BASE_URL=http://192.168.1.10:4000/api/v1`: built `app-release.apk` (58.5 MB) in about 10 minutes. Checked inside the APK: the API address is compiled in; the permissions include INTERNET, POST_NOTIFICATIONS and network state, and no location permission; it is signed with the Android debug certificate (no `key.properties`).
   - **Not done:** a run on a physical phone (none connected; Android cmdline-tools and licences still missing) and push end to end (no Firebase project). See [Known limitations](#8-known-limitations).
+
+### UI redesign (Figma, STEPs 1-8)
+
+After Phase 10 the app was restyled to match two Figma overview boards (35 frames, pink + teal), one step at a time. Every earlier feature was kept. The new features the designs needed were added: activities and booking with eSewa, the wallet, simulated identity verification and the notifications list (see [eSewa](#payments-esewa-test-mode-by-default) and `backend/docs/API.md`).
+
+- **Theme:** `lib/core/theme` (`BhetColors`, Material 3 light + dark, Plus Jakarta Sans bundled in `assets/fonts`). The shared components are in `lib/core/widgets`; a debug-only gallery shows each one in every state (`flutter run --route=/dev/components`).
+- **One deliberate colour change:** buttons and pink text use `#D0286C`, a little deeper than the Figma `#E83880`. The Figma pink on the mint background is below the 4.5:1 contrast that the accessibility tests require. `#E83880` is still used for large areas (splash, icon, gradients).
+
+#### STEP 8: polish
+
+- **Page transitions** (`lib/core/theme/transitions.dart`):
+  - On Android a new screen slides in a little from the right while it fades in. iOS keeps its native swipe-back transition.
+  - "It's mutual", "You're ready" and "Booking confirmed" fade and grow in. The Explore / Bookings / Plans switcher changes at once, like tabs.
+  - With *Remove animations* turned on in the phone's accessibility settings, screens change at once and nothing flies.
+  - **Found and fixed:** the app had no page transitions at all before this step. go_router 18 looks for the `MaterialApp` of the separate `material_ui` package, doesn't recognise Flutter's own, and falls back to pages with no animation. Every route now builds its own `MaterialPage` (`BhetTransitions.page`).
+- **Hero photos** (`lib/core/widgets/photo_hero.dart`):
+  - The Discover card photo flies into the full profile.
+  - A Chats row avatar flies into the chat bar, and from there into their profile photo.
+  - An activity's picture flies into the activity.
+  - Tags are namespaced per tab, because the bottom bar keeps every tab alive and a tag may appear only once.
+- **Haptics** (`lib/core/utils/haptics.dart`): a like (swipe right or the heart) is a medium tap, a pass or hide a light click, and a match a heavy one. The phone's own vibration setting still applies.
+- **Dark mode:** a new test opens 24 signed-in screens and 4 signed-out screens in the dark theme. It checks text contrast (4.5:1), labelled buttons and 48 dp targets. All passed without changes; the earlier steps had used theme colours throughout.
+- **200% text size:** new tests open 20 screens at 200% on a 360 x 640 and a 412 x 915 phone (the Definition of Done sizes). The existing tests already covered about 40 routes on a 320 x 640 phone. No overflow was found.
+- **Screen readers:** the dark-mode test checks every button for a label. The chat bar now reads "Chat with Maya" (first name, as in the design), while its spoken label keeps the full name ("View profile: Maya Chen").
+- **App icon and native splash** (`flutter_launcher_icons`, `flutter_native_splash`, settings in `pubspec.yaml`):
+  - The mark is the two interlocking rings in white on the brand pink. `mobile/tool/generate_icons.dart` draws the source images into `assets/branding/`.
+  - Android 8+ has an adaptive icon with a monochrome layer (themed icons on Android 13+). Android 12+ uses the splash API. Older Android and iOS use images. Dark mode keeps the same pink, so there is no flash before the first Flutter frame (which is also pink).
+  - To change them: edit and run the tool, then run `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
+  - Two fixes to the generators' output: `flutter_launcher_icons` 0.14.4 wrongly rewrote an unrelated Xcode setting (`ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = AppIcon`), which was reverted. `flutter_native_splash` re-indented all of `Info.plist`; only its one new key (`UIStatusBarHidden = false`) was kept.
+- **Screenshots:** `flutter test tool/screenshots/screens_test.dart` (from `mobile/`) runs the real app with the fake backend and real fonts. It writes a 390 x 844 dp image of every screen to `mobile/docs/screens/`, plus four dark-theme ones. It is not part of `flutter test`. Photos are placeholder gradients, and the Place step's map is a placeholder in tests.
+- **Verification (2026-12-02):** `dart format` no changes; `flutter analyze` no issues; `flutter test` **355 passed** (13 new in `test/widget/polish_test.dart`; the 19 live tests are skipped by default); `flutter build apk --debug` builds. The backend was not changed in this step.
+
+#### Screenshot checklist: Figma frame → route → status
+
+Compared against the two Figma overview boards. They are low resolution, so this checks layout, hierarchy, colour and components, not exact pixels. ✅ = matches the frame. ✅\* = matches, with the difference noted.
+
+| # | Figma frame | Route | Screenshot | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Splash | `/splash` | [01](mobile/docs/screens/01-splash.png) | ✅ |
+| 2 | Welcome ("Meet people. Real people.") | `/welcome` | [02](mobile/docs/screens/02-welcome.png) | ✅\* no photo is bundled; a drawn illustration stands in until `assets/images/welcome.jpg` is added |
+| 3 | Create your account | `/register` | [03](mobile/docs/screens/03-create-account.png) | ✅\* adds date of birth (the 18+ check) and the guidelines checkbox |
+| 4 | Tell us about you | `/setup` (step 1) | [04](mobile/docs/screens/04-tell-us-about-you.png) | ✅\* photos are step 4, not on this page |
+| 5 | What are you into? | `/setup` (step 3) | [05](mobile/docs/screens/05-what-are-you-into.png) | ✅ |
+| 6 | You're ready | `/ready` | [06](mobile/docs/screens/06-youre-ready.png) | ✅ |
+| 7 | Discover (card) | `/discover` | [07](mobile/docs/screens/07-discover.png) | ✅\* adds Hide between Pass and Like, and the Friends / Dating / Both toggle |
+| 8 | Match profile / profile detail | `/discover/profile` | [08](mobile/docs/screens/08-profile-detail.png) | ✅ |
+| 9 | Match filters | `/profile/preferences` | [09](mobile/docs/screens/09-match-filters.png) | ✅ |
+| 10 | Go together | `/mutual/:id` | [10](mobile/docs/screens/10-go-together.png) | ✅ |
+| 11 | No one new nearby | `/discover` (empty) | [11](mobile/docs/screens/11-no-one-nearby.png) | ✅ |
+| 12 | Discovery loading | `/discover` (loading) | [12](mobile/docs/screens/12-discovery-loading.png) | ✅ |
+| 13 | Activities | `/activities` | [13](mobile/docs/screens/13-activities.png) | ✅\* activities have no photos yet; each category has its own drawn picture |
+| 14 | Sunset trails (activity detail) | `/activity/:id` | [14](mobile/docs/screens/14-activity-detail.png) | ✅\* same: a category picture instead of a photo |
+| 15 | Enroll in activity | `/activity/:id/book` (Activity) | [15](mobile/docs/screens/15-enrollment-form.png) | ✅ |
+| 16 | Time | booking step 2 | [16](mobile/docs/screens/16-booking-time.png) | ✅ |
+| 17 | Place | booking step 3 | [17](mobile/docs/screens/17-booking-place.png) | ✅ (OpenStreetMap on the phone; a placeholder in the screenshot) |
+| 18 | Pay | booking step 4 | [18](mobile/docs/screens/18-booking-pay.png) | ✅\* real eSewa (sandbox) and the wallet, instead of a demo card form |
+| 19 | Availability | `/availability` | [19](mobile/docs/screens/19-availability.png) | ✅ |
+| 20 | Booking confirmed | `/booking/:id/confirmed` | [20](mobile/docs/screens/20-booking-confirmed.png) | ✅ |
+| 21 | Booking details + Payment receipt | `/booking/:id` | [21](mobile/docs/screens/21-booking-details-receipt.png) | ✅\* one screen for both frames, with Share receipt |
+| 22 | Wallet | `/wallet` | [22](mobile/docs/screens/22-wallet.png) | ✅ |
+| 23 | Chats | `/connections` | [23](mobile/docs/screens/23-chats.png) | ✅ |
+| 24 | Chat with Maya | `/connections/:id` | [24](mobile/docs/screens/24-chat.png) | ✅\* adds the open-plan card and the safety tip |
+| 25 | Report user | `/report` | [25](mobile/docs/screens/25-report-user.png) | ✅ |
+| 26 | Safety center | `/safety` | [26](mobile/docs/screens/26-safety-center.png) | ✅ |
+| 27 | Identity verification | `/verification` | [27](mobile/docs/screens/27-identity-verification.png) | ✅\* labelled "Demo verification" (nothing is uploaded) |
+| 28 | Privacy & security | `/privacy` | [28](mobile/docs/screens/28-privacy-security.png) | ✅ |
+| 29 | Your profile | `/profile` | [29](mobile/docs/screens/29-your-profile.png) | ✅ |
+| 30 | Notifications | `/notifications` | [30](mobile/docs/screens/30-notifications.png) | ✅ |
+| - | Bottom bar | all tabs | (in 07, 23, 29) | ✅\* Discover · Chats · pink **+** (Plan to meet) · Activities · Profile |
+| - | Dark theme (derived; not in Figma) | any | [discover](mobile/docs/screens/dark-discover.png) · [chat](mobile/docs/screens/dark-chat.png) · [activity](mobile/docs/screens/dark-activity-detail.png) · [wallet](mobile/docs/screens/dark-wallet.png) | ✅ |
+
+On the phone, the STEP 8 build installs and opens; the screens above were not checked one by one there (see [Known limitations](#8-known-limitations)).
 
 ## 12. Troubleshooting
 

@@ -152,7 +152,8 @@ void main() {
     backend.otherProposes(chatId);
     final shared = await pumpHome(tester, backend);
 
-    // Plans tab -> the plan -> Accept -> Share my plan.
+    // Activities tab -> Plans -> the plan -> Accept -> Share my plan.
+    await tapVisible(tester, find.text(S.tabActivities));
     await tapVisible(tester, find.text(S.tabPlans));
     await tapVisible(tester, find.textContaining('Garden of Dreams').first);
     expect(find.byType(MeetupDetailScreen), findsOneWidget);

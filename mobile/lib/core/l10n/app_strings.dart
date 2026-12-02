@@ -27,7 +27,12 @@ abstract final class S {
   static const onboarding3Body =
       'Block, report or hide anyone from their profile or your chat. Meet only at public venues and share your plan with someone you trust.';
   static const getStarted = 'Get started';
-  static const haveAccount = 'I already have an account';
+  static const haveAccount = 'Already have an account? Log in';
+  static const welcomeTitle = 'Meet people.\nReal people.';
+  static const welcomeTitleSpoken = 'Meet people. Real people.';
+  static const welcomeBody =
+      'Make friends or find a date nearby, with clear intentions and safety built in.';
+  static const welcomeHero = 'Friends laughing together outdoors';
   static String pageOf(int page, int total) => 'Page $page of $total';
 
   // Age gate
@@ -52,11 +57,42 @@ abstract final class S {
       'At least 8 characters, with a letter and a number';
   static const createAccount = 'Create account';
   static const createAccountTitle = 'Create your account';
+  static const createAccountBody =
+      'It takes a minute. Your email and birthday are never shown to anyone.';
+  static const yourName = 'Your first name';
+  static const yourNameHelp = 'Shown on your profile. You can change it later.';
+  static const agreeGuidelines =
+      'I am 18 or older and agree to the BHET community guidelines';
+  static const agreeGuidelinesRequired =
+      'Please agree to the community guidelines to continue';
+  static const readGuidelines = 'Read the guidelines';
+  static const guidelinesTitle = 'Community guidelines';
+  static const guidelines = [
+    (
+      'Be yourself',
+      'Use your real first name and recent photos of you. No fake profiles.',
+    ),
+    (
+      'Be respectful',
+      'No harassment, hate or pressure. "No" means no, in chat and in person.',
+    ),
+    (
+      'Meet in public',
+      'Plan first meetings at public venues and tell someone you trust.',
+    ),
+    (
+      'Speak up',
+      'Report anyone who makes you feel unsafe. Reports are confidential.',
+    ),
+  ];
+  static const logInBody =
+      'Log in to see who is nearby and continue your chats.';
   static const logIn = 'Log in';
   static const logInTitle = 'Welcome back';
   static const logOut = 'Log out';
   static const logOutBody = 'You can log in again at any time.';
   static const cancel = 'Cancel';
+  static const close = 'Close';
   static const forgotPassword = 'Forgot password?';
   static const noAccount = 'New to BHET? Create an account';
   static const verifyTitle = 'Check your email';
@@ -105,17 +141,24 @@ abstract final class S {
 
   // Navigation
   static const tabDiscover = 'Discover';
-  static const tabConnections = 'Connections';
+  static const tabConnections = 'Chats';
   static const tabProfile = 'Profile';
 
   // Profile setup
   static const setupTitle = 'Set up your profile';
   static const editProfileTitle = 'Edit profile';
   static String stepOf(int step, int total) => 'Step $step of $total';
-  static const stepBasics = 'About you';
+  static const stepBasics = 'Tell us about you';
   static const stepIntention = 'What are you here for?';
-  static const stepInterests = 'Your interests';
-  static const stepPhotosArea = 'Photos and area';
+  static const stepInterests = 'What are you into?';
+  static const stepPhotosArea = 'Add photos and your area';
+  static const stepBasicsBody = 'This is what people see first on your card.';
+  static const stepIntentionBody =
+      'Everyone on BHET picks one, so nobody has to guess.';
+  static const stepInterestsBody =
+      'Pick 3 to 10. Shared interests decide who you see first.';
+  static const stepPhotosAreaBody =
+      'Photos are optional but help people say hi. Your area stays approximate.';
   static const displayName = 'Display name';
   static const displayNameHelp =
       'The name others see. Your email is never shown.';
@@ -157,18 +200,33 @@ abstract final class S {
   static const saved = 'Saved';
 
   // Preferences
-  static const preferencesTitle = 'Discovery preferences';
+  static const preferencesTitle = 'Match filters';
+  static const filtersEyebrow = 'Discovery';
+  static const filtersSubtitle =
+      'Who you see in Discover. Changes apply straight away.';
+  static const applyFilters = 'Show matches';
+  static const ageLabel = 'Age';
+  static const lookingFor = 'Looking for';
   static const preferencesSetupBody =
       'Choose who you would like to see. You can change this any time.';
   static const showMe = 'Show me people looking for';
   static const ageRange = 'Age range';
   static String ageRangeValue(int min, int max) => '$min to $max';
+  static String ageRangeShort(int min, int max) => '$min–$max';
   static const distance = 'Distance';
   static const distanceHelp =
       'Measured between area centres, never between people.';
   static const genders = 'Show';
   static const everyone = 'Everyone';
   static const startDiscovering = 'Start discovering';
+  static const readyTitle = "You're ready!";
+  static const readyBody =
+      'Your profile is live. Say hi to people who share your interests, and plan your first meetup somewhere public.';
+  static const readyTips = [
+    'Your exact location is never shown',
+    'Block or report from any profile or chat',
+    'Share your plans with a trusted contact',
+  ];
 
   // Discovery
   static const whyShown = "Why you're seeing this";
@@ -180,10 +238,20 @@ abstract final class S {
   static String hideLabel(String name) =>
       'Hide $name. You will never see them again';
   static const hidden = 'Hidden. You will not see this person again.';
-  static const noOneNew = 'No one new right now';
+  static const noOneNew = 'No one new nearby';
   static const noOneNewBody =
-      'You have seen everyone who matches your preferences. Try widening them or check back later.';
-  static const adjustPreferences = 'Adjust preferences';
+      'You have seen everyone who matches your filters. Try widening them, or check back later.';
+  static const adjustPreferences = 'Expand filters';
+  static const discoverTitle = 'Discover';
+  static const discoverEyebrow = 'People near you';
+  static const findingPeople = 'Finding people near you';
+  static const showingFor = 'Show people looking for';
+  static const intentionSaveFailed =
+      'Could not change who you see. Please try again.';
+  static const swipeHint = 'Swipe right to like, left to pass';
+  static const interestsInCommon = 'Interests in common';
+  static String photoOf(int index, int count, String name) =>
+      'Photo $index of $count of $name';
   static const refresh = 'Refresh';
   static String ageAndArea(int age, String? area) =>
       area == null ? '$age' : '$age · $area';
@@ -192,6 +260,8 @@ abstract final class S {
 
   // Mutual + connections
   static const itsMutual = "It's mutual!";
+  static const goTogether = 'Go together.';
+  static const you = 'You';
   static String mutualBody(String name) => 'You and $name like each other.';
   static const icebreakers = 'Conversation starters';
   static const keepDiscovering = 'Keep discovering';
@@ -223,7 +293,23 @@ abstract final class S {
   static const loadOlder = 'Load earlier messages';
   static String typing(String name) => '$name is typing';
   static const connecting = 'Connecting… Messages still send.';
-  static const chatEmpty = 'Say hello! Tap a starter to use it:';
+  static const chatEmpty = 'Say hello! Tap a starter below to use it.';
+  static const chatsTitle = 'Chats';
+  static const chatsEyebrow = 'Your connections';
+  static const searchChats = 'Search chats';
+  static String noChatsMatch(String query) => 'No chats match "$query"';
+  static const noChatsMatchBody = 'Check the spelling or clear the search.';
+  static String chatWith(String name) => 'Chat with $name';
+  static String youSaid(String body) => 'You: $body';
+  static const today = 'Today';
+  static const yesterday = 'Yesterday';
+  static const notSentTapRetry = 'Not sent. Tap to retry';
+  static const safetyTipEyebrow = 'Safety tip';
+  static const chatSafetyTip =
+      'Keep chatting in BHET until you feel sure, meet in a public place, '
+      'and never send money.';
+  static const safetySheetMessage =
+      'Reports are private. A block ends the chat without telling them why.';
   static const chatEnded = 'This chat has ended.';
   static const chatEndedBlocked =
       'You blocked this person. The chat has ended.';
@@ -368,6 +454,8 @@ abstract final class S {
       "Can't reach BHET. Check your internet connection. On a development build, the phone and the server must be on the same Wi-Fi.";
   static const timeoutError =
       'The server took too long to answer. Please try again.';
+  static const cantReachServer =
+      "Can't reach the BHET server. Check your internet connection and try again.";
   static const serverError =
       'Something went wrong on our side. Please try again in a moment.';
   static const unknownError = 'Something went wrong. Please try again.';
@@ -550,9 +638,204 @@ abstract final class S {
     ),
     (
       'What this version does not do',
-      'There is no ID or age verification: age comes from the date of birth you enter. In development builds, email codes are shown on screen instead of being emailed. There are no payments, no AI matching and no live location tracking.',
+      'There is no real ID or age check: identity verification is a labelled demo, and age comes from the date of birth you enter. In development builds, email codes are shown on screen instead of being emailed. There are no payments, no AI matching and no live location tracking.',
     ),
   ];
   static const universityProject =
       'BHET MVP, built for CIS099-2 Mobile Application Development.';
+
+  // STEP 5: safety, privacy, identity verification
+  static const safetyEyebrow = 'Your safety';
+  static const settingsEyebrow = 'Your account';
+  static const reportIntro =
+      'Tell us what happened. They will not know it was you, and you can also block them.';
+  static const needHelpNow = 'Need help right now?';
+  static const safetyCenterTools = 'Your safety tools';
+  static const privacySecurity = 'Privacy & security';
+  static const privacySecuritySubtitle =
+      'Your area, password, verification, blocks and your data';
+  static const sectionSecurity = 'Security';
+  static const privacyIntro =
+      'Choose what others see and keep your account safe.';
+  static const identityVerification = 'Identity verification';
+  static const verificationEyebrow = 'Trust and safety';
+  static const verificationIntro =
+      'Verified profiles help people feel safe meeting you. Do both steps, then send it for review.';
+  static const verificationDemo =
+      'Demo verification: not real ID checking. No photo or document is taken, uploaded or stored.';
+  static const verificationStatus = 'Status';
+  static const verificationNotVerified = 'Not verified';
+  static const verificationPending = 'Pending review';
+  static const verificationVerified = 'Verified';
+  static const verificationRejected = 'Not approved';
+  static const verificationPendingBody =
+      'Thanks! A moderator will review your request.';
+  static const verificationVerifiedBody =
+      'Your profile is verified (demo). Nothing else to do.';
+  static const verificationRejectedBody =
+      'Your request was not approved. Please do both steps again and resubmit.';
+  static const stepSelfie = 'Take a selfie';
+  static const stepSelfieBody = 'A quick photo of your face';
+  static const stepIdDocument = 'Photo ID';
+  static const stepIdDocumentBody = 'Citizenship card, passport or licence';
+  static const stepDone = 'Done';
+  static const stepToDo = 'To do';
+  static const stepStart = 'Start';
+  static String stepConfirmTitle(String step) => '$step (demo)';
+  static const stepConfirmBody =
+      'This is a demo: no camera opens and nothing is uploaded. Mark this step as done?';
+  static const markDone = 'Mark as done';
+  static const submitForReview = 'Submit for review';
+  static const verificationSubmitted = 'Sent for review';
+
+  // STEP 6: profile, notifications, bottom bar
+  static const yourProfile = 'Your profile';
+  static const profileEyebrow = 'How others see you';
+  static const notificationsEyebrow = 'What you missed';
+  static const markAllRead = 'Mark all read';
+  static const noNotifications = 'No notifications yet';
+  static const noNotificationsBody =
+      'New connections, messages and meetup plans show up here.';
+  static const earlier = 'Earlier';
+  static const unreadLabel = 'Unread';
+  static String unreadNotifications(int count) => '$count unread';
+  static String notificationsWithUnread(int count) =>
+      count == 0 ? notifications : '$notifications, $count unread';
+  static const planToMeet = 'Plan to meet';
+  static const planWithWho = 'Who do you want to meet?';
+  static const planWithWhoBody =
+      'Pick a connection. You choose a public place and a time next.';
+  static const noOneToPlan = 'Connect with someone first';
+  static const noOneToPlanBody =
+      'When you and someone like each other, you can plan to meet here.';
+
+  // STEP 7: activities, booking, payments, wallet, availability
+  static const tabActivities = 'Activities';
+  static const activitiesEyebrow = 'Do something together';
+  static const exploreSegment = 'Explore';
+  static const bookingsSegment = 'Bookings';
+  static const allCategoriesChip = 'All';
+  static const fitsMyTime = 'Fits my time';
+  static const whenImFree = "When I'm free";
+  static const noActivities = 'No activities here';
+  static const noActivitiesBody =
+      'Try another category, or turn off "Fits my time".';
+  static const noFreeTimeSet = 'Tell us when you are free to see what fits.';
+  static const freeLabel = 'Free';
+  static String rupees(int amount) => 'Rs ${_thousands(amount)}';
+  static String _thousands(int n) {
+    final digits = n.abs().toString();
+    final out = StringBuffer(n < 0 ? '-' : '');
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
+
+  static String spotsLeft(int n) =>
+      n <= 0 ? 'Full' : (n == 1 ? '1 place left' : '$n places left');
+  static String goingCount(int n) => n == 1 ? '1 going' : '$n going';
+  static String hostedBy(String host) => 'Hosted by $host';
+  static String durationMinutes(int minutes) => minutes % 60 == 0
+      ? (minutes == 60 ? '1 hour' : '${minutes ~/ 60} hours')
+      : (minutes > 60
+            ? '${minutes ~/ 60} h ${minutes % 60} min'
+            : '$minutes min');
+  static const noUpcomingSessions = 'No dates in the next four weeks';
+  static const aboutActivity = 'About';
+  static const whosGoing = 'People you know';
+  static const nobodyYouKnow =
+      'None of your connections has booked yet. Invite one from a chat.';
+  static const bookPlace = 'Book a place';
+  static const joinForFree = 'Join for free';
+  static const youreBooked = "You're booked";
+  static const viewMyBooking = 'View my booking';
+  static const stepActivity = 'Activity';
+  static const stepTime = 'Time';
+  static const stepPlace = 'Place';
+  static const stepPay = 'Pay';
+  static const enrollmentTitle = 'Your details';
+  static const attendeeName = 'Your name';
+  static const bookingPhone = 'Phone (optional)';
+  static const contactPhoneHelp = 'Only for the host on the day.';
+  static const bookingNotes = 'Anything the host should know? (optional)';
+  static const bookingConsent =
+      'I will meet in the public place, follow the host and the BHET community guidelines.';
+  static const consentRequired = 'Please agree to continue.';
+  static const nameRequired = 'Enter your name';
+  static const chooseDay = 'Choose a day';
+  static const chooseSessionFirst = 'Choose a day and time first.';
+  static const fitsYourTime = 'Fits your time';
+  static const meetingPoint = 'Meeting point';
+  static const mapUnavailable = 'Map not available for this place.';
+  static const mapAttribution = '© OpenStreetMap contributors';
+  static const summary = 'Summary';
+  static const where = 'Where';
+  static const who = 'Who';
+  static const total = 'Total';
+  static const paymentMethod = 'Payment method';
+  static String walletBalance(int amount) => 'Balance ${rupees(amount)}';
+  static const walletTooLow = 'Not enough in your wallet';
+  static const esewaMethodBody = 'Pay with your eSewa account';
+  static const esewaTestMode =
+      'eSewa test environment: no real money. Test ID 9806800001, password Nepal@123, token 123456.';
+  static String payAmount(int amount) => 'Pay ${rupees(amount)}';
+  static const confirmBooking = 'Confirm booking';
+  static const payWithEsewa = 'Pay with eSewa';
+  static const paymentCancelled = 'Payment not completed. Nothing was charged.';
+  static const paymentPending =
+      'eSewa has not confirmed the payment yet. Check again in a moment.';
+  static const bookingConfirmedTitle = 'Booking confirmed';
+  static const bookingConfirmedBody =
+      'See you there! Your receipt is in Bookings.';
+  static const done = 'Done';
+  static const myBookingsTitle = 'My bookings';
+  static const upcoming = 'Upcoming';
+  static const past = 'Past and cancelled';
+  static const noBookings = 'No bookings yet';
+  static const noBookingsBody = 'Book an activity and it shows up here.';
+  static const bookingDetails = 'Booking details';
+  static const receipt = 'Receipt';
+  static const reference = 'Reference';
+  static const status = 'Status';
+  static const paidWith = 'Paid with';
+  static const paymentRef = 'eSewa reference';
+  static const paidAt = 'Paid';
+  static const shareReceipt = 'Share receipt';
+  static const cancelBooking = 'Cancel booking';
+  static const cancelBookingQuestion = 'Cancel this booking?';
+  static const cancelBookingBody =
+      'Your place is given up. A paid booking is refunded to your BHET wallet.';
+  static const keepBooking = 'Keep it';
+  static const bookingCancelled = 'Booking cancelled';
+  static const checkPayment = 'Check payment';
+  static const cancelRule =
+      'You can cancel up to 24 hours before the start. Refunds go to your wallet.';
+  static String receiptText(
+    String title,
+    String ref,
+    String when,
+    String where,
+    String total,
+  ) => 'BHET booking $ref\n$title\n$when\n$where\nTotal: $total';
+  static const wallet = 'Wallet';
+  static const walletEyebrow = 'Your BHET wallet';
+  static const balance = 'Balance';
+  static const topUp = 'Top up';
+  static const topUpTitle = 'Top up with eSewa';
+  static const topUpAmount = 'Amount (Rs)';
+  static const topUpRange = 'From Rs 100 to Rs 25,000';
+  static const topUpDone = 'Wallet topped up';
+  static const transactions = 'Transactions';
+  static const noTransactions = 'No transactions yet';
+  static const availabilityEyebrow = 'Plan ahead';
+  static const availabilityIntro =
+      'Pick days on the calendar, then the times you are usually free.';
+  static String freeOn(String day) => 'Free on $day';
+  static const saveAvailability = 'Save';
+  static const availabilitySaved = 'Saved. Activities that fit are marked.';
+  static const esewaTitle = 'eSewa';
+  static const previousMonth = 'Previous month';
+  static const nextMonth = 'Next month';
 }
