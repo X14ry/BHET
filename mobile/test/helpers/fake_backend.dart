@@ -1110,29 +1110,37 @@ extension on FakeBackend {
         'createdAt': '2026-12-01T09:00:00.000Z',
       };
       payments[id] = payment;
+      void complete(String providerRef) {
+        payment
+          ..['status'] = 'COMPLETE'
+          ..['providerRef'] = providerRef
+          ..['completedAt'] = '2026-12-01T09:01:00.000Z';
+        if (purpose == 'TOP_UP') {
+          walletBalance += amount;
+          walletEntries.insert(0, {
+            'id': walletEntries.length + 1,
+            'type': 'TOP_UP',
+            'amountNpr': amount,
+            'description': 'Wallet top-up (eSewa)',
+            'bookingId': null,
+            'paymentId': id,
+            'createdAt': '2026-12-01T09:01:00.000Z',
+          });
+        } else {
+          bookings.firstWhere((b) => b['id'] == bookingId)['status'] =
+              'CONFIRMED';
+        }
+      }
+
+      api.on('POST', '/me/payments/$id/simulate', (request) {
+        if (payment['status'] == 'PENDING') complete('SIMULATED');
+        return FakeResponse.data(Map.of(payment));
+      });
       api.on('POST', '/me/payments/$id/verify', (request) {
         final body = Map<String, dynamic>.from(request.data as Map? ?? {});
         if (payment['status'] == 'PENDING') {
           if (esewaConfirms) {
-            payment
-              ..['status'] = 'COMPLETE'
-              ..['providerRef'] = '0007G36'
-              ..['completedAt'] = '2026-12-01T09:01:00.000Z';
-            if (purpose == 'TOP_UP') {
-              walletBalance += amount;
-              walletEntries.insert(0, {
-                'id': walletEntries.length + 1,
-                'type': 'TOP_UP',
-                'amountNpr': amount,
-                'description': 'Wallet top-up (eSewa)',
-                'bookingId': null,
-                'paymentId': id,
-                'createdAt': '2026-12-01T09:01:00.000Z',
-              });
-            } else {
-              bookings.firstWhere((b) => b['id'] == bookingId)['status'] =
-                  'CONFIRMED';
-            }
+            complete('0007G36');
           } else if (body['outcome'] == 'failure') {
             payment['status'] = 'FAILED';
             if (bookingId != null) {

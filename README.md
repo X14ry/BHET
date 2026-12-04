@@ -667,6 +667,8 @@ Paid activities and wallet top-ups use **eSewa ePay v2**. Out of the box (`ESEWA
 
    eSewa's sign-in page has a Google reCAPTCHA ("I'm not a robot") check, and **LOGIN** stays disabled until it is ticked. Android WebViews block third-party cookies by default, which stops reCAPTCHA from completing, so the app allows them for the payment page only (`allowThirdPartyCookies` in `esewa_launcher.dart`, 2026-12-02).
    If eSewa shows **"Service is currently unavailable"**, that is eSewa's own sandbox timing out (their docs list it as "Server connection timeout"). Nothing is charged; try again later.
+
+   **When eSewa's sandbox login does not work** (for example on 2026-12-04 it answered "Invalid eSewa ID or password" for the documented test ID, then "Service is currently unavailable", with a reCAPTCHA quota warning), tap **Simulate payment (test mode)** above the eSewa page. The server then completes the payment without eSewa, through the same code as a real one (`POST /me/payments/:id/simulate`, `providerRef: "SIMULATED"`). It exists only in test mode: with `ESEWA_ENV=live` the server refuses it (`403 PAYMENT_SIMULATION_DISABLED`). Use it for demos, and say in the demo that it stands in for eSewa.
 3. eSewa sends you back to the app, the server checks the payment with eSewa's status API, and the booking is confirmed (or the wallet credited).
 
 The phone must reach `PUBLIC_BASE_URL` (eSewa returns the payer there). The server signs the form; the secret key never reaches the app. For real payments set `ESEWA_ENV=live`, `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY` from your eSewa merchant account. Details: `backend/docs/API.md` → *Payments and wallet (eSewa)*.

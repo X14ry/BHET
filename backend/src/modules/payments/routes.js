@@ -26,6 +26,13 @@ myPayments.post(
     res.json({ data: await service.verify(req.user.id, req.params.id, req.body) });
   }),
 );
+myPayments.post(
+  '/:id/simulate',
+  validate({ params: schema.idParams }),
+  asyncHandler(async (req, res) => {
+    res.json({ data: await service.simulate(req.user.id, req.params.id) });
+  }),
+);
 
 const myWallet = express.Router();
 myWallet.get(

@@ -95,13 +95,16 @@ Future<Payment> payWithEsewa(
   required EsewaCheckout checkout,
 }) async {
   final back = await ref.read(esewaLauncherProvider).open(context, checkout);
+  if (back.outcome == EsewaOutcome.simulated) {
+    return _repo(ref).simulatePayment(paymentId);
+  }
   return _repo(ref).verifyPayment(
     paymentId,
     data: back.data,
     outcome: switch (back.outcome) {
       EsewaOutcome.success => 'success',
       EsewaOutcome.failure => 'failure',
-      EsewaOutcome.closed => null,
+      EsewaOutcome.closed || EsewaOutcome.simulated => null,
     },
   );
 }

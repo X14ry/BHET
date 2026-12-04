@@ -26,6 +26,11 @@ function config() {
   return env.ESEWA;
 }
 
+/** Whether payments run in eSewa's sandbox (ESEWA_ENV=test). */
+function isTestMode() {
+  return config().mode === 'test';
+}
+
 function sign(message, secret = config().secretKey) {
   return crypto.createHmac('sha256', secret).update(message).digest('base64');
 }
@@ -55,7 +60,7 @@ function checkout({ uuid, amountNpr }) {
   fields.signature = sign(
     `total_amount=${total},transaction_uuid=${uuid},product_code=${productCode}`,
   );
-  return { formUrl, successUrl, failureUrl, fields, testMode: config().mode === 'test' };
+  return { formUrl, successUrl, failureUrl, fields, testMode: isTestMode() };
 }
 
 /** The value of `field` exactly as written in the JSON text (eSewa signs "100.0", not 100). */
@@ -150,6 +155,7 @@ async function checkStatus({ uuid, amountNpr }) {
 
 module.exports = {
   SIGNED_FIELDS,
+  isTestMode,
   sign,
   checkout,
   readReturnData,

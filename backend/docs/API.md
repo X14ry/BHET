@@ -59,6 +59,7 @@ This document matches the code: the route index below is generated from the Expr
 | PATCH | `/me/notifications/:id/read` | user |
 | POST | `/me/notifications/read-all` | user |
 | GET | `/me/payments/:id` | user |
+| POST | `/me/payments/:id/simulate` | user |
 | POST | `/me/payments/:id/verify` | user |
 | POST | `/me/photos` | user |
 | DELETE | `/me/photos/:id` | user |
@@ -941,6 +942,10 @@ Paid bookings and wallet top-ups use **eSewa ePay v2**. With `ESEWA_ENV=test` (t
 ### `POST /me/payments/:id/verify` (user)
 
 Body `{ "data": "<from the success URL, optional>", "outcome": "success" | "failure" }`. A `data` that is not validly signed for this payment → `400 INVALID_PAYMENT_DATA`. Then eSewa's status decides: `COMPLETE` → paid (an amount that does not match → `409 PAYMENT_MISMATCH`); with `outcome: "failure"`, `NOT_FOUND`/`CANCELED` → `FAILED` and a waiting booking is cancelled; anything else leaves it `PENDING` (check again later). `200` → the payment.
+
+### `POST /me/payments/:id/simulate` (user, test mode only)
+
+For demos when eSewa's sandbox is down (its test login can fail with "Service is currently unavailable" or a reCAPTCHA quota error). Completes a `PENDING` eSewa payment **without eSewa**, through the same code as a real one: the booking is confirmed (or refunded to the wallet if its place could not be kept) or the wallet is credited, exactly once. `providerRef` is `"SIMULATED"`. No body. `200` → the payment (calling it again on a `COMPLETE` payment changes nothing). A `FAILED` or wallet payment → `409 PAYMENT_NOT_PENDING`; someone else's → `404 PAYMENT_NOT_FOUND`. With `ESEWA_ENV=live` it is always refused: `403 PAYMENT_SIMULATION_DISABLED`.
 
 ### `GET /payments/esewa/success` (public)
 

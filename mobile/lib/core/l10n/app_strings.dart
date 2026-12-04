@@ -804,6 +804,10 @@ abstract final class S {
   static String payAmount(int amount) => 'Pay ${rupees(amount)}';
   static const confirmBooking = 'Confirm booking';
   static const payWithEsewa = 'Pay with eSewa';
+  static const esewaSimulate = 'Simulate payment (test mode)';
+  static const esewaSimulateHint =
+      'eSewa test login not working? Simulate the payment instead. '
+      'Only available in test mode.';
   static const paymentCancelled = 'Payment not completed. Nothing was charged.';
   static const paymentPending =
       'eSewa has not confirmed the payment yet. Check again in a moment.';

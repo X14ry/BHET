@@ -276,6 +276,31 @@ async function verify(userId, paymentId, { data, outcome } = {}) {
   return toPaymentDto(await findPayment(paymentId));
 }
 
+/**
+ * POST /me/payments/:id/simulate: TEST MODE ONLY. Completes a PENDING eSewa
+ * payment without eSewa, for demos when eSewa's sandbox is down. It goes
+ * through finalize() like a real payment (booking confirmed or wallet
+ * credited, once); providerRef is "SIMULATED" so it is never mistaken for
+ * an eSewa payment. With ESEWA_ENV=live it is refused, whoever asks.
+ */
+async function simulate(userId, paymentId) {
+  if (!esewa.isTestMode()) {
+    throw ApiError.forbidden(
+      'Simulated payments are only available in eSewa test mode',
+      'PAYMENT_SIMULATION_DISABLED',
+    );
+  }
+  const payment = await ownPayment(userId, paymentId);
+  if (payment.method !== 'ESEWA' || payment.status === 'FAILED') {
+    throw ApiError.conflict('This payment cannot be simulated', 'PAYMENT_NOT_PENDING');
+  }
+  if (payment.status === 'PENDING') {
+    logger.info({ paymentId, userId }, 'eSewa payment simulated (test mode)');
+    await finalize(payment.id, 'SIMULATED');
+  }
+  return toPaymentDto(await findPayment(paymentId));
+}
+
 /** GET /payments/esewa/success?data=: eSewa's redirect, without a session. */
 async function handleSuccessRedirect(data) {
   const returned = esewa.readReturnData(data);
@@ -351,6 +376,7 @@ module.exports = {
   reconcile,
   get,
   verify,
+  simulate,
   handleSuccessRedirect,
   wallet,
   topUp,

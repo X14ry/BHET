@@ -138,6 +138,14 @@ class ActivitiesRepository {
     );
   });
 
+  /// Test mode only: completes the payment without eSewa (403 when the
+  /// server is in live mode).
+  Future<Payment> simulatePayment(int paymentId) => apiCall(
+    () async => Payment.fromJson(
+      _data(await _dio.post<dynamic>('/me/payments/$paymentId/simulate')),
+    ),
+  );
+
   /// Asks the server to check a payment with eSewa.
   Future<Payment> verifyPayment(
     int paymentId, {

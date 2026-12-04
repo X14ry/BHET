@@ -23,8 +23,9 @@ void allowThirdPartyCookies(WebViewController controller) {
   }
 }
 
-/// How the payer came back from eSewa.
-enum EsewaOutcome { success, failure, closed }
+/// How the payer came back from eSewa. [simulated]: test mode only, the
+/// payer chose "Simulate payment" instead of logging in to eSewa.
+enum EsewaOutcome { success, failure, closed, simulated }
 
 @immutable
 class EsewaReturn {
@@ -162,15 +163,45 @@ class _EsewaPaymentPageState extends State<EsewaPaymentPage> {
       body: Column(
         children: [
           if (widget.checkout.testMode)
-            const Padding(
-              padding: EdgeInsets.all(Spacing.sm),
-              child: StatusBanner(
-                kind: StatusKind.info,
-                message: S.esewaTestMode,
-              ),
+            EsewaTestModeBar(
+              onSimulate: () =>
+                  _finish(const EsewaReturn(EsewaOutcome.simulated)),
             ),
           if (_progress < 100) LinearProgressIndicator(value: _progress / 100),
           Expanded(child: WebViewWidget(controller: _controller)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Above the eSewa page in test mode: what to log in with, and a way to
+/// simulate the payment when eSewa's sandbox login is down (the server
+/// refuses it outside test mode: docs/API.md -> simulate).
+class EsewaTestModeBar extends StatelessWidget {
+  const EsewaTestModeBar({super.key, required this.onSimulate});
+
+  final VoidCallback onSimulate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(Spacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const StatusBanner(kind: StatusKind.info, message: S.esewaTestMode),
+          const SizedBox(height: Spacing.xs),
+          Text(
+            S.esewaSimulateHint,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: Spacing.xs),
+          OutlinedButton.icon(
+            onPressed: onSimulate,
+            icon: const Icon(Icons.science_outlined),
+            label: const Text(S.esewaSimulate),
+          ),
         ],
       ),
     );

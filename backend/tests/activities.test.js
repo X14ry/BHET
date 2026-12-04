@@ -364,6 +364,51 @@ describe('wallet and eSewa', () => {
     );
   });
 
+  it('simulates an eSewa payment in test mode: booking confirmed, top-up credited, once', async () => {
+    const user = await makeUser();
+    const { booking } = (await book(user, 'Museum morning')).body.data;
+    const res = await authed(user.token).post(`/me/payments/${booking.payment.id}/simulate`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'COMPLETE', providerRef: 'SIMULATED' });
+    expect((await authed(user.token).get(`/me/bookings/${booking.id}`)).body.data.status).toBe(
+      'CONFIRMED',
+    );
+
+    const top = (await authed(user.token).post('/me/wallet/top-up').send({ amountNpr: 500 })).body
+      .data.payment;
+    await authed(user.token).post(`/me/payments/${top.id}/simulate`);
+    const again = await authed(user.token).post(`/me/payments/${top.id}/simulate`);
+    expect(again.status).toBe(200);
+    expect(await balance(user)).toBe(500);
+
+    const stranger = await makeUser();
+    expect((await authed(stranger.token).post(`/me/payments/${top.id}/simulate`)).status).toBe(404);
+    expect((await authed('nope').post(`/me/payments/${top.id}/simulate`)).status).toBe(401);
+  });
+
+  it('refuses to simulate a failed payment, or any payment outside test mode', async () => {
+    const user = await makeUser();
+    const { booking } = (await book(user, 'Museum morning')).body.data;
+    await authed(user.token)
+      .post(`/me/payments/${booking.payment.id}/verify`)
+      .send({ outcome: 'failure' });
+    const failed = await authed(user.token).post(`/me/payments/${booking.payment.id}/simulate`);
+    expect(failed.status).toBe(409);
+    expect(failed.body.error.code).toBe('PAYMENT_NOT_PENDING');
+
+    const top = (await authed(user.token).post('/me/wallet/top-up').send({ amountNpr: 500 })).body
+      .data.payment;
+    const live = jest.spyOn(esewa, 'isTestMode').mockReturnValue(false);
+    try {
+      const res = await authed(user.token).post(`/me/payments/${top.id}/simulate`);
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('PAYMENT_SIMULATION_DISABLED');
+    } finally {
+      live.mockRestore();
+    }
+    expect(await balance(user)).toBe(0);
+  });
+
   it('a payment completed after its hold ran out on a full session is refunded', async () => {
     await pool.query('UPDATE activities SET capacity = 1 WHERE title = ?', ['Sunset trails']);
     const slow = await makeUser();

@@ -2555,6 +2555,42 @@
           ]
         },
         {
+          "name": "Simulate eSewa payment (test mode only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/payments/{{paymentId}}/simulate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "payments",
+                "{{paymentId}}",
+                "simulate"
+              ]
+            },
+            "description": "TEST MODE ONLY (ESEWA_ENV=test): completes a PENDING eSewa payment without eSewa, for demos when the sandbox is down. 403 PAYMENT_SIMULATION_DISABLED in live mode."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "eSewa success page (public)",
           "request": {
             "method": "GET",

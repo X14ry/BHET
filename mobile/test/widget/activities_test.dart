@@ -157,6 +157,41 @@ void main() {
     expect(backend.bookings.single['status'], 'CONFIRMED');
   });
 
+  testWidgets('test mode: "Simulate payment" confirms the booking without '
+      'eSewa', (tester) async {
+    // eSewa itself never confirms (its sandbox is down), yet it is paid.
+    final backend = FakeBackend(profileComplete: true)..esewaConfirms = false;
+    backend.esewa.next = const EsewaReturn(EsewaOutcome.simulated);
+    await pumpAt(tester, backend, '/activity/1/book');
+    await walkToPay(tester);
+    await tapVisible(tester, find.text(S.esewaTitle));
+    await tapVisible(tester, find.text(S.payWithEsewa));
+
+    expect(
+      backend.api.calls('POST', '/me/payments/800/simulate'),
+      hasLength(1),
+    );
+    expect(backend.api.calls('POST', '/me/payments/800/verify'), isEmpty);
+    expect(find.byType(BookingConfirmedScreen), findsOneWidget);
+    expect(backend.bookings.single['status'], 'CONFIRMED');
+    expect(backend.payments[800]!['providerRef'], 'SIMULATED');
+  });
+
+  testWidgets('the eSewa test-mode bar offers "Simulate payment"', (
+    tester,
+  ) async {
+    var simulated = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: EsewaTestModeBar(onSimulate: () => simulated++)),
+      ),
+    );
+    expect(find.text(S.esewaTestMode), findsOneWidget);
+    expect(find.text(S.esewaSimulateHint), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, S.esewaSimulate));
+    expect(simulated, 1);
+  });
+
   testWidgets('an eSewa payment the payer gives up on says so and stays on '
       'Pay', (tester) async {
     final backend = FakeBackend(profileComplete: true)..esewaConfirms = false;
