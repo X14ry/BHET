@@ -660,12 +660,13 @@ It signs in through `POST /auth/login` and uses only the `/api/v1/admin/*` route
 
 ### Payments: eSewa (test mode by default)
 
-Paid activities and wallet top-ups use **eSewa ePay v2**. Out of the box (`ESEWA_ENV=test`) they run in eSewa's **sandbox**: no real money, and nothing to configure. Checked against eSewa's sandbox on 2026-12-01.
+Paid activities and wallet top-ups use **eSewa ePay v2**. Out of the box (`ESEWA_ENV=test`) they run in eSewa's **sandbox**: no real money, and nothing to configure. Checked against eSewa's sandbox on 2026-12-01 and against eSewa's developer docs on 2026-12-03.
 
 1. In the app: **Activities** → a paid activity (e.g. *Sunset trails*) → **Book a place** → … → **Pay** → **eSewa**, or **Profile** → **Wallet** → **Top up**.
-2. On the eSewa page log in with the sandbox account **9806800001** (also 9806800002–5), password **Nepal@123**, then token **123456**.
+2. On the eSewa page log in with the sandbox account **9711111111** (also 9711111112 and 9711111113), password **Nepal@123**, then token **123456** (MPIN **1122** in the eSewa app). These are the IDs on eSewa's [Test credentials](https://developer.esewa.com.np/pages/Test-credentials) page; the older 98068000xx IDs are no longer listed there.
 
    eSewa's sign-in page has a Google reCAPTCHA ("I'm not a robot") check, and **LOGIN** stays disabled until it is ticked. Android WebViews block third-party cookies by default, which stops reCAPTCHA from completing, so the app allows them for the payment page only (`allowThirdPartyCookies` in `esewa_launcher.dart`, 2026-12-02).
+   If eSewa shows **"Service is currently unavailable"**, that is eSewa's own sandbox timing out (their docs list it as "Server connection timeout"). Nothing is charged; try again later.
 3. eSewa sends you back to the app, the server checks the payment with eSewa's status API, and the booking is confirmed (or the wallet credited).
 
 The phone must reach `PUBLIC_BASE_URL` (eSewa returns the payer there). The server signs the form; the secret key never reaches the app. For real payments set `ESEWA_ENV=live`, `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY` from your eSewa merchant account. Details: `backend/docs/API.md` → *Payments and wallet (eSewa)*.

@@ -41,7 +41,8 @@ const ESEWA_TEST = Object.freeze({
 });
 const ESEWA_LIVE_URLS = Object.freeze({
   formUrl: 'https://epay.esewa.com.np/api/epay/main/v2/form',
-  statusUrl: 'https://epay.esewa.com.np/api/epay/transaction/status/',
+  // Production status host is esewa.com.np, not epay. (developer.esewa.com.np/pages/Epay, 2026-12-03)
+  statusUrl: 'https://esewa.com.np/api/epay/transaction/status/',
 });
 
 function esewaConfig(cfg) {

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * eSewa ePay v2 (https://developer.esewa.com.np/pages/Epay-V2).
+ * eSewa ePay v2 (https://developer.esewa.com.np/pages/Epay, re-checked 2026-12-03).
  *
  * 1. checkout(): the signed form fields the app posts from a WebView to
  *    eSewa's form URL. The secret key never leaves the server.
@@ -132,8 +132,13 @@ async function checkStatus({ uuid, amountNpr }) {
   url.searchParams.set('transaction_uuid', uuid);
   try {
     const body = await fetcher(url.toString());
+    if (!body || typeof body.status !== 'string' || !body.status) {
+      // e.g. { "code": 0, "error_message": "Service is currently unavailable" }:
+      // eSewa's own timeout, so the payment's state is unknown, not ambiguous.
+      throw new Error(`eSewa status API error: ${body?.error_message ?? 'no status'}`);
+    }
     return {
-      status: String(body.status ?? 'AMBIGUOUS'),
+      status: body.status,
       totalNpr: toRupees(body.total_amount),
       refId: body.ref_id ?? null,
     };

@@ -927,7 +927,7 @@ Body `{ "slots": [...] }` replaces all your slots (duplicates ignored). Days mus
 
 ## Payments and wallet (eSewa)
 
-Paid bookings and wallet top-ups use **eSewa ePay v2**. With `ESEWA_ENV=test` (the default) they run in eSewa's sandbox with the public test merchant `EPAYTEST`: no real money (test login `9806800001` / `Nepal@123`, token `123456`). `ESEWA_ENV=live` needs your own `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY`.
+Paid bookings and wallet top-ups use **eSewa ePay v2**. With `ESEWA_ENV=test` (the default) they run in eSewa's sandbox with the public test merchant `EPAYTEST`: no real money (test login `9711111111`, `9711111112` or `9711111113` / `Nepal@123`, token `123456`; see https://developer.esewa.com.np/pages/Test-credentials). `ESEWA_ENV=live` needs your own `ESEWA_PRODUCT_CODE` and `ESEWA_SECRET_KEY`.
 
 1. The API returns `checkout`: `{ "formUrl", "successUrl", "failureUrl", "fields", "testMode" }`. `fields` are signed on the server: `signature` = base64(HMAC-SHA256(secret, "total_amount=…,transaction_uuid=…,product_code=…")). The secret never reaches the app.
 2. The app posts `fields` to `formUrl` in a WebView; the payer pays on eSewa.

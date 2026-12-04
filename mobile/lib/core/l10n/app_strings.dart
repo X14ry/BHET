@@ -800,7 +800,7 @@ abstract final class S {
   static const walletTooLow = 'Not enough in your wallet';
   static const esewaMethodBody = 'Pay with your eSewa account';
   static const esewaTestMode =
-      'eSewa test environment: no real money. Test ID 9806800001, password Nepal@123, token 123456.';
+      'eSewa test environment: no real money. Test ID 9711111111, password Nepal@123, token 123456.';
   static String payAmount(int amount) => 'Pay ${rupees(amount)}';
   static const confirmBooking = 'Confirm booking';
   static const payWithEsewa = 'Pay with eSewa';
