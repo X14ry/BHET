@@ -39,6 +39,36 @@ const ActionsContext = createContext(() => {});
 /** `refresh()` reloads the open tab and the counts after an action. */
 export const ActionsProvider = ActionsContext.Provider;
 
+/** The `refresh()` above, for forms that save outside an ActionButton. */
+export const useRefresh = () => useContext(ActionsContext);
+
+/**
+ * `[busy, run]`: `run(work, done)` runs one API action, then shows [done]
+ * (a text, or a function of the result) or the server's error, and refreshes.
+ */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const refresh = useContext(ActionsContext);
+  async function run(work, done) {
+    setBusy(true);
+    try {
+      const response = await work();
+      // API answers are { data }: hand over the data itself.
+      const result = response && 'data' in response ? response.data : response;
+      toast(typeof done === 'function' ? done(result) : done);
+      await refresh();
+      return result ?? true;
+    } catch (err) {
+      toast(err.message, true);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return [busy, run];
+}
+
 /**
  * A button that runs one API action: disabled while it runs, then shows
  * [done] (or the server's error) and refreshes the page data.

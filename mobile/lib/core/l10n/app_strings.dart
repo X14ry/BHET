@@ -503,6 +503,9 @@ abstract final class S {
   static const themeDark = 'Dark';
   static const yourData = 'Your data';
   static const aboutTitle = 'About BHET and privacy';
+  static const demoPhotoCredit =
+      'Demo profile photos are AI-generated faces of people who do not exist, '
+      'from Generated Photos (https://generated.photos).';
 
   // Trusted contacts
   static const trustedContacts = 'Trusted contacts';
@@ -563,6 +566,10 @@ abstract final class S {
   static const notifyMeetupDeclined = 'Your meetup plan was declined';
   static const notifyCheckinBody =
       'How did your meetup go? Tap to mark it completed or get help.';
+  static const notifyBookingCancelledTitle = 'Booking cancelled';
+  static String notifyBookingCancelledBody(int refundedNpr) => refundedNpr > 0
+      ? 'BHET cancelled one of your bookings. ${rupees(refundedNpr)} is back in your wallet.'
+      : 'BHET cancelled one of your bookings. Tap to see why.';
 
   // Safety check-in
   static const safetyCheckin = 'Safety check-in';
@@ -834,6 +841,10 @@ abstract final class S {
       'Your place is given up. A paid booking is refunded to your BHET wallet.';
   static const keepBooking = 'Keep it';
   static const bookingCancelled = 'Booking cancelled';
+  static String cancelledByBhet(String? reason, {required bool paid}) =>
+      'BHET cancelled this booking'
+      '${reason == null || reason.isEmpty ? '.' : ': $reason'}'
+      '${paid ? ' The full amount is back in your BHET wallet.' : ''}';
   static const checkPayment = 'Check payment';
   static const cancelRule =
       'You can cancel up to 24 hours before the start. Refunds go to your wallet.';

@@ -21,6 +21,11 @@ function nepalWeekday(date) {
   return ((shifted(date).getUTCDay() + 6) % 7) + 1;
 }
 
+/** "16:30", the Nepal clock time of `date`. */
+function nepalClock(date) {
+  return shifted(date).toISOString().slice(11, 16);
+}
+
 /** MORNING (before 12:00), AFTERNOON (before 17:00) or EVENING, in Nepal. */
 function partOfDay(date) {
   const hour = shifted(date).getUTCHours();
@@ -39,4 +44,4 @@ function addDays(day, days) {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-module.exports = { nepalDate, nepalWeekday, partOfDay, fromNepal, addDays };
+module.exports = { nepalDate, nepalWeekday, nepalClock, partOfDay, fromNepal, addDays };

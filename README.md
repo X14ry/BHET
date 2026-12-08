@@ -367,13 +367,23 @@ curl http://localhost:4000/api/v1/health
 
 ### Demo accounts
 
-`npm run seed` creates **40 clearly fictional demo users** across Kathmandu, Lalitpur, Bhaktapur and Pokhara. Each bio ends with "(Demo profile)". They have complete profiles but no photos, and an even split of Friends and Dating.
+`npm run seed` creates **40 clearly fictional demo users** across Kathmandu, Lalitpur, Bhaktapur and Pokhara. Each bio ends with "(Demo profile)". They have complete profiles and an even split of Friends and Dating. They get no photos from the seed; see *Demo profile photos* below.
 
 | Email | Password |
 | --- | --- |
 | `demo01@demo.bhet.test` … `demo40@demo.bhet.test` | `BhetDemo2026` |
 
 Odd numbers (`demo01`, `demo03`, …) chose **Friends**; even numbers chose **Dating**. To demo "It's mutual" on two phones, log in as `demo01` on one and `demo03` on the other, and like each other. Demo users are never seeded when `NODE_ENV=production`.
+
+#### Demo profile photos
+
+Demo photos must show **nobody real**: use AI-generated faces you are allowed to use, never photos of real people taken from the web (Pinterest, Instagram, search results).
+
+1. `npm run demo:photos -- --list` prints each demo account's number, name and gender (all are 18-35, in Nepal).
+2. Download one face per account from [Generated Photos](https://generated.photos/faces) (free account; filter by adult age, gender and ethnicity) and save it as `<number>.jpg` in a folder, for example `demo-faces/01.jpg` for Aarav. Keep the folder out of git.
+3. `npm run demo:photos -- demo-faces` attaches them. Each image goes through the normal photo pipeline (metadata stripped, resized) and replaces that account's photos, so it is safe to re-run. Missing numbers are skipped.
+
+Generated Photos' free licence requires a visible attribution link wherever the faces are used. The app's About screen credits them, and so should the report: "Demo profile photos: AI-generated faces from [Generated Photos](https://generated.photos)."
 
 | Script | What it does |
 | --- | --- |
@@ -388,6 +398,7 @@ Odd numbers (`demo01`, `demo03`, …) chose **Friends**; even numbers chose **Da
 | `npm run docs:routes` | Regenerate the route index in `backend/docs/API.md` from the code |
 | `npm test` | Jest suite; recreates the `bhet_test` database each run |
 | `npm run smoke` | End-to-end smoke test against the **running** dev server (`tests/smoke.md`) |
+| `npm run demo:photos -- <folder>` | Attach AI-generated faces `01.jpg` … `40.jpg` to the demo accounts (`--list` shows who is who) |
 
 Configuration is validated at startup. A missing or invalid value stops the server with a message naming the variable. Every setting is documented in `backend/.env.example`.
 
@@ -640,12 +651,15 @@ No API grants the moderator role. There are two ways to get a moderator, both ru
 
 The development database has a moderator-only account `admin@bhet.local`, made on 2026-12-02. Its password was handed over separately and isn't written here; run `create-admin` again to set a new one.
 
-**Web admin panel:** open **`http://<server>:4000/admin/`** in any browser (for example `http://localhost:4000/admin/` on the laptop) and sign in with that account's email and password. Other accounts are refused. It has four tabs:
+**Web admin panel:** open **`http://<server>:4000/admin/`** in any browser (for example `http://localhost:4000/admin/` on the laptop) and sign in with that account's email and password. Other accounts are refused. It has six tabs, plus a seventh outside production:
 
-- **Dashboard:** open reports, reports under review, verifications waiting, active and suspended users.
+- **Dashboard:** open reports, reports under review, verifications waiting, active and suspended users, and all the money that has come in through eSewa.
 - **Reports:** newest first, filtered by status. Start review, mark *Action taken* or *Dismiss*, and suspend or reinstate the reported person.
 - **Verifications:** the demo identity checks waiting for review, oldest first. Approve or reject.
 - **Users:** search by email, name or user id, filter by status, and suspend or reinstate.
+- **Activities:** create, edit, hide and delete the activities people book, with their weekly times (Nepal time). **Sessions and people** lists each session's places taken and who booked (contact phone, payment, refunds). A moderator can **cancel a whole session** (every place is cancelled, paid places are refunded in full to the wallet at once, everyone gets a notification with the reason, and nobody can book it until it is reopened) or **cancel one booking** with a refund.
+- **Money:** for a date range (Nepal time): money in through eSewa, what was spent on activities, refunds, and what user wallets hold now; a table of each activity's takings; and **who paid for what**: every payment with the person, the activity and session, eSewa or wallet, the amount and whether it was refunded. Payments made with the test-mode *Simulate payment* button are marked *Test payment*.
+- **Developer tools** (only when `NODE_ENV` is not `production`; the server answers 404 there and the tab is hidden). A badge in the top bar shows the environment and eSewa mode. *Fill a session* creates demo attendees who book through the real booking code (confirmed places paid with simulated wallet money, and eSewa holds), so cancelling and refunds can be tried without a phone. *Add simulated wallet money* tops up any account, for example your own test login, to try wallet payments in the app. *Remove demo attendees* deletes them again. Simulated money is marked `SIMULATED` and never counts as real revenue.
 
 The panel is a **React** app (React 19, built with Vite) in `admin-web/`. The **Node.js** API server (Express) serves its build at `/admin` from `backend/public/admin`. That build is kept in the repository, so the panel works as soon as the server runs. After changing the panel:
 

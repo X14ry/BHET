@@ -35,11 +35,13 @@ int? _int(Object? value) =>
 String? routeForPush(Map<String, String> data) {
   final connectionId = _int(data['connectionId']);
   final meetupId = _int(data['meetupId']);
+  final bookingId = _int(data['bookingId']);
   return switch (data['type']) {
     'CHAT_MESSAGE' ||
     'NEW_CONNECTION' when connectionId != null => AppRoutes.chat(connectionId),
     'MEETUP' when meetupId != null => AppRoutes.meetup(meetupId),
     'SAFETY_CHECKIN' when meetupId != null => AppRoutes.checkin(meetupId),
+    'BOOKING_CANCELLED' when bookingId != null => AppRoutes.booking(bookingId),
     _ => null,
   };
 }
@@ -49,6 +51,7 @@ NotificationTopic? topicForPush(String? type) => switch (type) {
   'NEW_CONNECTION' => NotificationTopic.connections,
   'MEETUP' => NotificationTopic.meetups,
   'SAFETY_CHECKIN' => NotificationTopic.checkins,
+  'BOOKING_CANCELLED' => NotificationTopic.bookings,
   _ => null,
 };
 
@@ -105,6 +108,15 @@ NotificationAlert? alertForEvent(RealtimeEvent event, int? myId) {
         title: S.areYouSafe,
         body: S.notifyCheckinBody,
         route: AppRoutes.checkin(id),
+      );
+    case 'booking:cancelled':
+      final id = _int(data['bookingId']);
+      if (id == null) return null;
+      return NotificationAlert(
+        topic: NotificationTopic.bookings,
+        title: S.notifyBookingCancelledTitle,
+        body: S.notifyBookingCancelledBody(_int(data['refundedNpr']) ?? 0),
+        route: AppRoutes.booking(id),
       );
   }
   return null;

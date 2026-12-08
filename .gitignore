@@ -26,3 +26,4 @@ Thumbs.db
 # Flutter (mobile/.gitignore covers the rest)
 mobile/build/
 mobile/.dart_tool/
+demo-faces/

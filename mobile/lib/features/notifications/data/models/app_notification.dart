@@ -8,6 +8,7 @@ enum AppNotificationType {
   newConnection('NEW_CONNECTION'),
   meetup('MEETUP'),
   safetyCheckin('SAFETY_CHECKIN'),
+  bookingCancelled('BOOKING_CANCELLED'),
   other('');
 
   const AppNotificationType(this.apiValue);
@@ -32,6 +33,7 @@ class AppNotification {
     required this.createdAt,
     this.connectionId,
     this.meetupId,
+    this.bookingId,
   });
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
@@ -44,6 +46,7 @@ class AppNotification {
         createdAt: DateTime.parse(json['createdAt'] as String),
         connectionId: json['connectionId'] as int?,
         meetupId: json['meetupId'] as int?,
+        bookingId: json['bookingId'] as int?,
       );
 
   final int id;
@@ -54,12 +57,14 @@ class AppNotification {
   final DateTime createdAt;
   final int? connectionId;
   final int? meetupId;
+  final int? bookingId;
 
   /// The screen a tap opens: the same mapping as a push.
   String? get route => routeForPush({
     'type': type.apiValue,
     'connectionId': ?connectionId?.toString(),
     'meetupId': ?meetupId?.toString(),
+    'bookingId': ?bookingId?.toString(),
   });
 
   AppNotification markedRead() => AppNotification(
@@ -71,6 +76,7 @@ class AppNotification {
     createdAt: createdAt,
     connectionId: connectionId,
     meetupId: meetupId,
+    bookingId: bookingId,
   );
 }
 

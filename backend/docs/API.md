@@ -16,8 +16,24 @@ This document matches the code: the route index below is generated from the Expr
 | GET | `/activities` | user |
 | GET | `/activities/:id` | user |
 | POST | `/activities/:id/bookings` | user |
+| GET | `/admin/activities` | admin |
+| POST | `/admin/activities` | admin |
+| GET | `/admin/activities/:id` | admin |
+| PATCH | `/admin/activities/:id` | admin |
+| DELETE | `/admin/activities/:id` | admin |
+| GET | `/admin/activities/:id/bookings` | admin |
+| GET | `/admin/activities/:id/sessions` | admin |
+| POST | `/admin/activities/:id/sessions/cancel` | admin |
+| POST | `/admin/activities/:id/sessions/reopen` | admin |
+| POST | `/admin/bookings/:id/cancel` | admin |
+| POST | `/admin/dev/activities/:id/demo-bookings` | admin |
+| DELETE | `/admin/dev/demo-attendees` | admin |
+| GET | `/admin/dev/status` | admin |
+| POST | `/admin/dev/wallet-credit` | admin |
+| GET | `/admin/payments` | admin |
 | GET | `/admin/reports` | admin |
 | PATCH | `/admin/reports/:id` | admin |
+| GET | `/admin/revenue` | admin |
 | GET | `/admin/summary` | admin |
 | GET | `/admin/users` | admin |
 | POST | `/admin/users/:id/suspend` | admin |
@@ -712,6 +728,7 @@ const socket = io('http://192.168.1.10:4000', {
 | `connection:removed` | both users                                    | `{ connectionId, reason }`; sockets also leave that chat room              |
 | `meetup:updated`     | both users of the connection                  | the meetup plan as that user sees it (with their `allowedActions`)         |
 | `meetup:checkin`     | both users, 60 min after an accepted meetup   | `{ meetupId, connectionId }`: show "Are you safe?"                         |
+| `booking:cancelled`  | a person whose booking a moderator cancelled  | `{ bookingId, refundedNpr }`                                               |
 
 `connection:removed` reasons:
 
@@ -845,7 +862,7 @@ Body: `{ "name": "Didi", "phone": "+977 981-234 5678", "email": "optional" }`. A
 
 ## Activities and bookings
 
-Curated group activities at public venues (seeded by `db/seeds/003_activities.sql`). Each has a weekly schedule in Nepal time (UTC+05:45); the API lists the **sessions** of the next 28 days that start at least one hour from now. Prices are whole Nepali rupees (`priceNpr`, 0 = free). A session's `spotsLeft` is its capacity minus confirmed bookings and live eSewa holds.
+Curated group activities at public venues. Moderators manage them in the admin panel ([Admin → Activities](#admin-activities)); `db/seeds/003_activities.sql` adds the demo set. Each has a weekly schedule in Nepal time (UTC+05:45); the API lists the **sessions** of the next 28 days that start at least one hour from now. Prices are whole Nepali rupees (`priceNpr`, 0 = free). A session's `spotsLeft` is its capacity minus confirmed bookings and live eSewa holds.
 
 ### `GET /activities?category=&fitsMyTime=true` (user)
 
@@ -902,7 +919,7 @@ Body:
 - `WALLET`: the price is taken from the wallet (`409 INSUFFICIENT_BALANCE`), `CONFIRMED`.
 - `ESEWA`: `PENDING_PAYMENT`, holding the place for 15 minutes (`holdExpiresAt`), with a pending payment. The response's `checkout` is the signed eSewa form (see [Payments and wallet](#payments-and-wallet-esewa)).
 
-`201` → `{ "booking": {...}, "checkout": null | {...} }`. Already booked → `409 ALREADY_BOOKED`; no places left → `409 SESSION_FULL`. A booking has `reference` (e.g. `BH-7K3P9Q`), `status`, `startsAt`, `amountNpr`, `activity`, `venue`, `payment` (`id`, `method`, `status`, plus `providerRef`, `transactionUuid`, `paidAt` in detail), `canCancel`, and in detail the attendee fields, `confirmedAt`, `cancelledAt`, `holdExpiresAt`.
+`201` → `{ "booking": {...}, "checkout": null | {...} }`. Already booked → `409 ALREADY_BOOKED`; no places left → `409 SESSION_FULL`. A booking has `reference` (e.g. `BH-7K3P9Q`), `status`, `startsAt`, `amountNpr`, `activity`, `venue`, `payment` (`id`, `method`, `status`, plus `providerRef`, `transactionUuid`, `paidAt` in detail), `canCancel`, `cancelledByBhet` and `cancelReason` (a moderator cancelled it, for example by cancelling the session; see [Admin → Sessions and bookings](#admin-sessions)), and in detail the attendee fields, `confirmedAt`, `cancelledAt`, `holdExpiresAt`. A session a moderator cancelled is no longer listed, and booking it → `409 SESSION_CANCELLED`.
 
 Booking `status`: `PENDING_PAYMENT`, `CONFIRMED`, `CANCELLED`, or `EXPIRED` (an eSewa hold that ran out; a payment that completes later is still honoured if there is room, otherwise refunded to the wallet).
 
@@ -983,6 +1000,7 @@ The newest 50, newest first. `200` →
       "connectionId": 5,
       "meetupId": null,
       "meetupStatus": null,
+      "bookingId": null,
       "actor": { "userId": 8, "displayName": "Sita" },
       "read": false,
       "readAt": null,
@@ -993,7 +1011,7 @@ The newest 50, newest first. `200` →
 }
 ```
 
-`type` is `CHAT_MESSAGE`, `NEW_CONNECTION`, `MEETUP` (with `meetupStatus`) or `SAFETY_CHECKIN`; the ids say which chat or plan to open (the same mapping as push `data`).
+`type` is `CHAT_MESSAGE`, `NEW_CONNECTION`, `MEETUP` (with `meetupStatus`), `SAFETY_CHECKIN` or `BOOKING_CANCELLED` (with `bookingId`; the body says how much went back to the wallet); the ids say which chat, plan or booking to open (the same mapping as push `data`). Every item has `bookingId` (`null` except for `BOOKING_CANCELLED`).
 
 ### `PATCH /me/notifications/:id/read` (user)
 
@@ -1098,7 +1116,237 @@ Role `ADMIN` only (`403 ADMIN_ONLY` otherwise). The role is re-read on every req
 
 ### `GET /admin/summary` (admin)
 
-Counts for the dashboard: `200` → `{ "data": { "reports": { "open": 3, "reviewing": 1 }, "pendingVerifications": 2, "users": { "active": 41, "suspended": 1 } } }`.
+Counts for the dashboard: `200` → `{ "data": { "reports": { "open": 3, "reviewing": 1 }, "pendingVerifications": 2, "users": { "active": 41, "suspended": 1 }, "revenue": { "receivedNpr": 12500 } } }`. `revenue.receivedNpr` is all the money that has come in through eSewa (see below).
+
+### `GET /admin/revenue?from=&to=` (admin)
+
+Money, in whole rupees. `from` and `to` (optional) are ISO date-times with an offset (`to` is exclusive); payments count by when they completed, refunds by when they were made. eSewa is the only way money comes in. Paying for an activity from the wallet spends money that came in earlier as a top-up, and refunds always go back into the wallet.
+
+```json
+{
+  "range": { "from": "2026-12-01T00:00:00.000Z", "to": null },
+  "received": {
+    "totalNpr": 2100,
+    "count": 3,
+    "bookingsNpr": 600,
+    "topUpsNpr": 1500,
+    "simulatedNpr": 0
+  },
+  "events": {
+    "paidBookings": 4,
+    "grossNpr": 1600,
+    "fromWalletNpr": 1000,
+    "refundedNpr": 500,
+    "netNpr": 1100
+  },
+  "walletHeldNpr": 1000,
+  "byActivity": [
+    {
+      "activityId": 4,
+      "title": "Board games and momo",
+      "category": "GAMES",
+      "priceNpr": 500,
+      "isActive": true,
+      "paidBookings": 3,
+      "payers": 2,
+      "grossNpr": 1500,
+      "refundedNpr": 500,
+      "netNpr": 1000
+    }
+  ]
+}
+```
+
+- `received`: completed eSewa payments (activity bookings plus wallet top-ups). `simulatedNpr` is the part paid with the test-mode simulate button (`providerRef: "SIMULATED"`), which is not real money.
+- `events`: completed payments for bookings (eSewa or wallet), less refunds.
+- `walletHeldNpr`: what all wallets hold now (ignores the range).
+- `byActivity`: every activity, sold or not, highest `netNpr` first.
+
+Over all time, `received.totalNpr = events.netNpr + walletHeldNpr`. A deleted account takes its payments with it (`ON DELETE CASCADE`), so the totals only cover existing accounts.
+
+### `GET /admin/payments?q=&activityId=&purpose=&method=&status=&from=&to=&limit=50&before=` (admin)
+
+Payments newest first: who paid, how much, how, and for which activity. All filters are optional: `q` matches part of the payer's email or display name, an exact user id or a booking reference; `activityId`; `purpose` (`BOOKING`, `TOP_UP`); `method` (`ESEWA`, `WALLET`); `status` (`PENDING`, `COMPLETE`, `FAILED`); `from`/`to` as for revenue (on `completedAt`, or `createdAt` while not complete). `meta.nextBefore` is used for paging. Each payment:
+
+```json
+{
+  "id": 88,
+  "purpose": "BOOKING",
+  "method": "ESEWA",
+  "amountNpr": 500,
+  "status": "COMPLETE",
+  "simulated": false,
+  "providerRef": "000AWEO",
+  "transactionUuid": "BHET-m3k2-1a2b3c4d",
+  "createdAt": "...",
+  "completedAt": "...",
+  "user": { "userId": 12, "displayName": "Asha", "email": "asha@example.test", "status": "ACTIVE" },
+  "booking": {
+    "id": 40,
+    "reference": "BH-7KQ2MX",
+    "status": "CONFIRMED",
+    "startsAt": "...",
+    "attendeeName": "Asha",
+    "refundedNpr": 0
+  },
+  "activity": { "id": 4, "title": "Board games and momo" }
+}
+```
+
+`booking` and `activity` are `null` for a wallet top-up.
+
+### Admin: activities
+
+<a id="admin-activities"></a>
+Moderators create and edit the activities people book. An activity:
+
+```json
+{
+  "id": 9,
+  "title": "Pottery evening",
+  "summary": "Make a bowl, keep the bowl.",
+  "description": "A beginner pottery class in a small group. Clay and aprons provided.",
+  "category": "CULTURE",
+  "hostName": "BHET Community",
+  "priceNpr": 600,
+  "capacity": 10,
+  "durationMinutes": 120,
+  "imageKey": null,
+  "isActive": true,
+  "venue": {
+    "id": 4,
+    "name": "Patan Museum",
+    "area": "Mangal Bazar",
+    "city": "Lalitpur",
+    "isActive": true
+  },
+  "schedules": [
+    { "weekday": 3, "startTime": "17:30" },
+    { "weekday": 6, "startTime": "10:00" }
+  ],
+  "upcomingPlacesTaken": 3,
+  "totalBookings": 5,
+  "canDelete": false,
+  "createdAt": "2026-12-08T04:15:00.000Z",
+  "updatedAt": "2026-12-08T04:15:00.000Z"
+}
+```
+
+`schedules` are weekly times in Nepal time: `weekday` 1 = Monday ... 7 = Sunday, `startTime` `"HH:MM"` (24-hour). 1 to 21 times, no repeats. `upcomingPlacesTaken` counts confirmed places and live eSewa holds in sessions from now on.
+
+Limits: `title` up to 80 characters and unique (`409 ACTIVITY_TITLE_TAKEN`), `summary` 160, `description` 1500, `hostName` 60; `category` `OUTDOORS`, `FOOD`, `GAMES`, `CULTURE` or `SPORTS`; `venueId` one of the active [venues](#venues) (`422 INVALID_VENUE`); `priceNpr` 0 to 100000 (0 = free); `capacity` 1 to 1000; `durationMinutes` 15 to 720; `imageKey` `null` or 1-40 of `a-z 0-9 - _` (picks the app's artwork).
+
+Places people already hold are protected; the activity row is locked while it changes, as a booking does:
+
+- `capacity` can't drop below the places taken in any upcoming session (`409 CAPACITY_BELOW_BOOKINGS`).
+- A weekly time can't be removed while an upcoming session at that time has places taken (`409 SESSION_HAS_BOOKINGS`; the message names the sessions).
+- `isActive: false` hides the activity from people and stops new bookings. Places already booked keep their session and can still be cancelled.
+- An activity that was ever booked can't be deleted, because payments and refunds point at it (`409 ACTIVITY_HAS_BOOKINGS`); deactivate it instead.
+
+Changing the price changes new bookings only. Creating, editing and deleting are audited (`ACTIVITY_CREATE`, `ACTIVITY_UPDATE`, `ACTIVITY_DELETE`).
+
+### `GET /admin/activities?status=&category=` (admin)
+
+Every activity, active first, then by title. Optional `status` (`ACTIVE`, `INACTIVE`) and `category`. `200` → `{ "data": [activity, ...] }`.
+
+### `POST /admin/activities` (admin)
+
+Body: every field above except the computed ones, plus `schedules`. `imageKey` (default `null`) and `isActive` (default `true`) are optional. `201` → the activity.
+
+### `GET /admin/activities/:id` (admin)
+
+`200` → the activity, active or not. Unknown → `404 ACTIVITY_NOT_FOUND`.
+
+### `PATCH /admin/activities/:id` (admin)
+
+Any of the body fields (at least one); `schedules` replaces the whole list. `200` → the activity. For example `{ "isActive": false }` or `{ "priceNpr": 500, "schedules": [{ "weekday": 3, "startTime": "18:00" }] }`.
+
+### `DELETE /admin/activities/:id` (admin)
+
+`204`. Only for an activity that was never booked (`409 ACTIVITY_HAS_BOOKINGS` otherwise); its schedule goes with it.
+
+### Admin: sessions and bookings
+
+<a id="admin-sessions"></a>
+A session is one date of an activity's weekly schedule. Moderators see who booked each one and can cancel a whole session or a single booking. Cancelling:
+
+- cancels every place still held (`CONFIRMED`, and `PENDING_PAYMENT` holds, even ones whose 15 minutes ran out) and stores who cancelled it and why (`cancelledByBhet`, `cancelReason` on the booking);
+- refunds each confirmed place **in full to the wallet** at once, even inside the 24 hours in which people can't cancel themselves. An eSewa payment for a cancelled hold that completes later is refunded to the wallet too, never confirmed;
+- tells each person (except holds that had already run out) with an in-app notification (`BOOKING_CANCELLED`), a push when Firebase is on, and a live `booking:cancelled` event;
+- runs with the activity row locked, the same lock every booking takes, so nobody can take or confirm a place halfway through.
+
+A cancelled session disappears from `GET /activities/:id` and can't be booked (`409 SESSION_CANCELLED`) until it is reopened. Refunds show in [revenue](#get-adminrevenuefromto-admin) as `refundedNpr`. Audited: `SESSION_CANCEL`, `SESSION_REOPEN`, `BOOKING_CANCEL`.
+
+### `GET /admin/activities/:id/sessions` (admin)
+
+Every session from the start of today (Nepal time) to the end of the booking window (28 days), plus any other session in that range that has bookings or was cancelled. `200` →
+
+```json
+{
+  "data": {
+    "activity": {
+      "id": 9,
+      "title": "Pottery evening",
+      "capacity": 10,
+      "priceNpr": 600,
+      "isActive": true
+    },
+    "sessions": [
+      {
+        "startsAt": "2026-12-12T11:45:00.000Z",
+        "status": "OPEN",
+        "onSchedule": true,
+        "capacity": 10,
+        "placesTaken": 4,
+        "confirmed": 3,
+        "holding": 1,
+        "cancelledBookings": 1,
+        "cancellation": null,
+        "canCancel": true,
+        "canReopen": false
+      }
+    ]
+  }
+}
+```
+
+`status`: `OPEN` (bookable), `FULL`, `CLOSED` (starts within the hour, or no longer a weekly time), `STARTED` or `CANCELLED`. `placesTaken` = `confirmed` + `holding` (live eSewa holds). A cancelled session has `cancellation`: `{ "reason", "cancelledAt", "cancelledBy": { "userId", "email" } }`.
+
+### `GET /admin/activities/:id/bookings?startsAt=` (admin)
+
+Everyone who booked one session (`startsAt` is required, an ISO date-time), oldest booking first, in every status: `id`, `reference`, `status` (`EXPIRED` for a hold that ran out), `attendeeName`, `contactPhone`, `notes`, `amountNpr`, `refundedNpr`, `user` (`userId`, `displayName`, `email`, `status`), `payment` (`id`, `method`, `status`, `simulated`), `holdExpiresAt`, `confirmedAt`, `cancelledAt`, `cancelledByBhet`, `cancelReason`, `createdAt` and `canCancel`.
+
+### `POST /admin/activities/:id/sessions/cancel` (admin)
+
+Body: `{ "startsAt": "2026-12-12T11:45:00.000Z", "reason": "The venue is closed for a festival" }` (`reason` optional, up to 200 characters; people see it). `200` → `{ "activityId", "startsAt", "reason", "cancelledBookings": 4, "notified": 4, "refundedNpr": 1800 }`. `startsAt` must be a weekly time of the activity or have bookings (`422 INVALID_SESSION`) and must not have started (`409 SESSION_ALREADY_STARTED`); cancelling twice → `409 SESSION_ALREADY_CANCELLED`.
+
+### `POST /admin/activities/:id/sessions/reopen` (admin)
+
+Body: `{ "startsAt": "..." }`. The session can be booked again; the places that were cancelled stay cancelled (they were refunded). `200` → `{ "activityId", "startsAt", "reopened": true }`. Not cancelled → `404 SESSION_NOT_CANCELLED`; started → `409 SESSION_ALREADY_STARTED`.
+
+### `POST /admin/bookings/:id/cancel` (admin)
+
+Body: `{ "reason": "..." }` (optional). Cancels one booking that still holds a place and refunds it to the wallet if it was paid, with the same notification. `200` → the booking (as in the session list). Unknown → `404 BOOKING_NOT_FOUND`; already cancelled → `409 BOOKING_ALREADY_CANCELLED`.
+
+### Admin: developer tools
+
+**Not in production:** with `NODE_ENV=production` every `/admin/dev` route answers `404 NOT_FOUND`, as if it did not exist. They let a developer or tester try bookings, sessions and refunds without a phone or real money. Everything goes through the real booking and payment code, and money they add is a simulated eSewa top-up (`providerRef: "SIMULATED"`), which revenue counts apart (`simulatedNpr`). Demo attendees are accounts with emails `dev.attendee.*@example.test` and no profile, so they never appear in discovery and can't sign in.
+
+### `GET /admin/dev/status` (admin)
+
+`200` → `{ "environment": "development", "esewaMode": "TEST", "pushEnabled": false, "devOtpInResponses": true, "demoAttendees": 6 }`. The admin panel shows its Developer tools tab only when this answers.
+
+### `POST /admin/dev/activities/:id/demo-bookings` (admin)
+
+Body: `{ "startsAt": "..." (optional: the next bookable session), "count": 5, "holds": 0 }` (each 0 to 50). Creates `count` demo attendees with confirmed places (free, or paid from the wallet after a simulated top-up) and `holds` with eSewa holds waiting for payment (paid activities only, else `422 NO_HOLDS_WHEN_FREE`). Stops early when the session is full. `201` → `{ "activityId", "startsAt", "confirmed": 5, "holding": 0, "stoppedBecause": null | "SESSION_FULL", "attendees": [{ "userId", "bookingId", "reference", "status" }] }`.
+
+### `POST /admin/dev/wallet-credit` (admin)
+
+Body: `{ "userId": 31, "amountNpr": 1000 }` (100 to 25000). Adds simulated money to any account's wallet, for example your own test account, to try wallet payments in the app. `200` → `{ "userId", "creditedNpr", "balanceNpr" }`. Unknown user → `404 USER_NOT_FOUND`.
+
+### `DELETE /admin/dev/demo-attendees` (admin)
+
+Deletes every demo attendee with their bookings, payments, wallets and notifications. `200` → `{ "deleted": 6 }`.
 
 ### `GET /admin/users?q=&status=&limit=50&before=` (admin)
 
@@ -1179,11 +1427,12 @@ curl -X POST -H "Authorization: Bearer $TOKEN" http://localhost:4000/api/v1/admi
 
 Firebase Cloud Messaging, **off by default** (`FCM_ENABLED=false`); the app then relies on Socket.IO events and local notifications. With `FCM_ENABLED=true` and `FIREBASE_SERVICE_ACCOUNT_PATH` set, the server pushes to every registered device (`POST /me/device-token`):
 
-| `data.type`      | When                                                        | To               |
-| ---------------- | ----------------------------------------------------------- | ---------------- |
-| `CHAT_MESSAGE`   | new message (title "New message", **never the text**)       | the recipient    |
-| `NEW_CONNECTION` | mutual like                                                 | both             |
-| `MEETUP`         | plan proposed / accepted / declined / cancelled / completed | the other person |
-| `SAFETY_CHECKIN` | 60 min after an accepted meetup starts                      | both             |
+| `data.type`         | When                                                        | To                    |
+| ------------------- | ----------------------------------------------------------- | --------------------- |
+| `CHAT_MESSAGE`      | new message (title "New message", **never the text**)       | the recipient         |
+| `NEW_CONNECTION`    | mutual like                                                 | both                  |
+| `MEETUP`            | plan proposed / accepted / declined / cancelled / completed | the other person      |
+| `SAFETY_CHECKIN`    | 60 min after an accepted meetup starts                      | both                  |
+| `BOOKING_CANCELLED` | a moderator cancelled the booking (or its whole session)    | the person who booked |
 
-`data` also carries `connectionId` / `meetupId` / `status` so a tap can open the right screen. Pushes never contain message text, places or times, because lock screens are visible to others. Tokens FCM rejects are deleted. A failed push never fails the request that caused it.
+`data` also carries `connectionId` / `meetupId` / `status` / `bookingId` so a tap can open the right screen. Pushes never contain message text, places or times, because lock screens are visible to others. Tokens FCM rejects are deleted. A failed push never fails the request that caused it.

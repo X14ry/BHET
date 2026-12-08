@@ -28,7 +28,8 @@ async function safely(label, work) {
 
 function insert(rows) {
   return pool.query(
-    `INSERT INTO notifications (user_id, type, actor_id, connection_id, meetup_id, meetup_status)
+    `INSERT INTO notifications
+       (user_id, type, actor_id, connection_id, meetup_id, meetup_status, booking_id)
      VALUES ?`,
     [
       rows.map((r) => [
@@ -38,6 +39,7 @@ function insert(rows) {
         r.connectionId ?? null,
         r.meetupId ?? null,
         r.meetupStatus ?? null,
+        r.bookingId ?? null,
       ]),
     ],
   );
@@ -102,6 +104,20 @@ function recordCheckin({ meetupId, connectionId, userIds }) {
   );
 }
 
+/** A moderator cancelled these bookings (`[{ userId, bookingId }]`). */
+function recordBookingsCancelled(bookings) {
+  if (bookings.length === 0) return Promise.resolve();
+  return safely('booking cancelled', () =>
+    insert(
+      bookings.map((b) => ({
+        userId: b.userId,
+        type: 'BOOKING_CANCELLED',
+        bookingId: b.bookingId,
+      })),
+    ),
+  );
+}
+
 /** Reading a chat also reads its "new message" notification. */
 function markChatRead(userId, connectionId) {
   return safely('chat read', () =>
@@ -122,6 +138,7 @@ function toDto(row) {
     name: row.actor_name || undefined,
     count: row.count,
     meetupStatus: row.meetup_status,
+    refundedNpr: Number(row.refunded_npr ?? 0),
   });
   return {
     id: row.id,
@@ -132,6 +149,7 @@ function toDto(row) {
     connectionId: row.connection_id,
     meetupId: row.meetup_id,
     meetupStatus: row.meetup_status,
+    bookingId: row.booking_id,
     actor: row.actor_id ? { userId: row.actor_id, displayName: row.actor_name } : null,
     read: row.read_at !== null,
     readAt: row.read_at,
@@ -152,8 +170,11 @@ async function unreadCount(userId) {
 /** The newest 50, newest first, with the unread count. */
 async function list(userId) {
   const [rows] = await pool.query(
-    `SELECT n.id, n.type, n.actor_id, n.connection_id, n.meetup_id, n.meetup_status, n.count,
-            n.read_at, n.created_at, p.display_name AS actor_name
+    `SELECT n.id, n.type, n.actor_id, n.connection_id, n.meetup_id, n.meetup_status, n.booking_id,
+            n.count, n.read_at, n.created_at, p.display_name AS actor_name,
+            (SELECT SUM(w.amount_npr) FROM wallet_transactions w
+             WHERE w.type = 'REFUND' AND n.booking_id IS NOT NULL
+               AND w.booking_id = n.booking_id) AS refunded_npr
      FROM notifications n
      LEFT JOIN connections c ON c.id = n.connection_id
      LEFT JOIN profiles p ON p.user_id = n.actor_id
@@ -188,7 +209,7 @@ async function markAllRead(userId) {
 /** For "export my data". */
 async function forExport(userId) {
   const [rows] = await pool.query(
-    `SELECT type, connection_id, meetup_id, meetup_status, count, read_at, created_at
+    `SELECT type, connection_id, meetup_id, meetup_status, booking_id, count, read_at, created_at
      FROM notifications WHERE user_id = ? ORDER BY id`,
     [userId],
   );
@@ -197,6 +218,7 @@ async function forExport(userId) {
     connectionId: r.connection_id,
     meetupId: r.meetup_id,
     meetupStatus: r.meetup_status,
+    bookingId: r.booking_id,
     count: r.count,
     readAt: r.read_at,
     createdAt: r.created_at,
@@ -209,6 +231,7 @@ module.exports = {
   recordConnection,
   recordMeetup,
   recordCheckin,
+  recordBookingsCancelled,
   markChatRead,
   list,
   markRead,

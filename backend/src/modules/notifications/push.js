@@ -66,4 +66,16 @@ function safetyCheckin({ meetupId, userIds }) {
   });
 }
 
-module.exports = { newMessage, newConnection, meetupUpdate, safetyCheckin };
+/** A moderator cancelled these bookings: `[{ userId, bookingId, refundedNpr }]`. */
+function bookingsCancelled(bookings) {
+  return background('bookingsCancelled', async () => {
+    for (const { userId, bookingId, refundedNpr } of bookings) {
+      await push.sendToUsers([userId], {
+        ...textFor({ type: 'BOOKING_CANCELLED', refundedNpr }),
+        data: { type: 'BOOKING_CANCELLED', bookingId },
+      });
+    }
+  });
+}
+
+module.exports = { newMessage, newConnection, meetupUpdate, safetyCheckin, bookingsCancelled };

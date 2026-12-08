@@ -88,6 +88,16 @@ class BookingDetailScreen extends ConsumerWidget {
         ],
         children: [
           ApiErrorBanner(error: actions.error),
+          if (b.status == BookingStatus.cancelled && b.cancelledByBhet) ...[
+            StatusBanner(
+              kind: StatusKind.info,
+              message: S.cancelledByBhet(
+                b.cancelReason,
+                paid: b.payment?.status == PaymentStatus.complete,
+              ),
+            ),
+            const SizedBox(height: Spacing.sm),
+          ],
           if (b.status == BookingStatus.pendingPayment) ...[
             const StatusBanner(
               kind: StatusKind.warning,

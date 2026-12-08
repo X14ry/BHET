@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/realtime/realtime_client.dart';
 import '../../../core/realtime/realtime_providers.dart';
 import '../../../core/router/app_router.dart';
+import '../../activities/providers/activities_providers.dart';
 import '../../auth/providers/auth_controller.dart';
 import '../data/models/notification_alert.dart';
 import '../data/models/notification_preferences.dart';
@@ -196,6 +197,11 @@ final realtimeAlertsProvider = Provider<void>((ref) {
   final center = ref.watch(notificationCenterProvider);
   final subscription = client.events.listen((event) {
     center.onRealtimeEvent(event, myId);
+    // A moderator cancelled a booking: the bookings, wallet and activity lists change.
+    if (event.name == 'booking:cancelled') {
+      final id = event.data['bookingId'];
+      refreshBookingData(ref, bookingId: id is int ? id : null);
+    }
     // Keep the Notifications list and its badges current.
     if (refreshesNotifications(event, myId)) {
       ref.invalidate(notificationFeedProvider);

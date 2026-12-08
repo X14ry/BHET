@@ -9,8 +9,9 @@
  *   Password: BhetDemo2026   (same for all; for demos only)
  *
  * Deterministic and idempotent: re-running updates the same 40 accounts.
- * Never runs with NODE_ENV=production. Demo users have no photos (photos are
- * optional for a complete profile) and default discovery preferences.
+ * Never runs with NODE_ENV=production. Demo users get no photos here (photos are
+ * optional for a complete profile; `npm run demo:photos` adds them from a
+ * folder) and default discovery preferences.
  */
 const bcrypt = require('bcrypt');
 
@@ -178,3 +179,4 @@ module.exports.DEMO_PASSWORD = DEMO_PASSWORD;
 module.exports.DEMO_EMAIL_DOMAIN = DEMO_EMAIL_DOMAIN;
 module.exports.DEMO_COUNT = DEMO_COUNT;
 module.exports.buildDemoUsers = buildDemoUsers;
+module.exports.PEOPLE = PEOPLE;

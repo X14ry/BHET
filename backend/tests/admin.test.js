@@ -41,6 +41,8 @@ describe('access', () => {
       (api) => api.get('/admin/summary'),
       (api) => api.get('/admin/users'),
       (api) => api.get('/admin/verifications'),
+      (api) => api.get('/admin/revenue'),
+      (api) => api.get('/admin/payments'),
     ];
     for (const call of calls) {
       const res = await call(authed(user.token));
@@ -238,6 +240,7 @@ describe('web admin panel support', () => {
       reports: { open: 1, reviewing: 0 },
       pendingVerifications: 1,
       users: { active: 3, suspended: 1 },
+      revenue: { receivedNpr: 0 },
     });
   });
 
@@ -308,6 +311,186 @@ describe('web admin panel support', () => {
     expect(pending.body.data.map((v) => v.userId)).toEqual([second.id]);
     const verified = await authed(admin.token).get('/admin/verifications?status=VERIFIED');
     expect(verified.body.data.map((v) => v.userId)).toEqual([first.id]);
+  });
+});
+
+describe('money: revenue and who paid for what', () => {
+  async function activity(title) {
+    const [[row]] = await pool.query('SELECT id, price_npr FROM activities WHERE title = ?', [
+      title,
+    ]);
+    const { sessions } = (await authed((await makeUser()).token).get(`/activities/${row.id}`)).body
+      .data;
+    // A session more than a day away, so a booking can still be cancelled.
+    const later = sessions.find((s) => Date.parse(s.startsAt) - Date.now() > 25 * 3_600_000);
+    return { id: row.id, priceNpr: row.price_npr, startsAt: later.startsAt };
+  }
+
+  const bookingBody = (startsAt, method) => ({
+    startsAt,
+    attendeeName: 'Guest',
+    consent: true,
+    method,
+  });
+
+  /**
+   * Asha pays for Museum morning with eSewa; Bibek tops up 600 by eSewa,
+   * pays Board games (500) from the wallet and cancels it (refund to the
+   * wallet). A top-up Asha never finished stays PENDING.
+   */
+  async function scenario() {
+    const admin = await makeAdmin();
+    const asha = await makeUser({ displayName: 'Asha' });
+    const bibek = await makeUser({ displayName: 'Bibek' });
+    const museum = await activity('Museum morning');
+    const games = await activity('Board games and momo');
+
+    const booked = (
+      await authed(asha.token)
+        .post(`/activities/${museum.id}/bookings`)
+        .send(bookingBody(museum.startsAt, 'ESEWA'))
+    ).body.data.booking;
+    await authed(asha.token).post(`/me/payments/${booked.payment.id}/simulate`);
+    await authed(asha.token).post('/me/wallet/top-up').send({ amountNpr: 300 });
+
+    const top = (await authed(bibek.token).post('/me/wallet/top-up').send({ amountNpr: 600 })).body
+      .data.payment;
+    await authed(bibek.token).post(`/me/payments/${top.id}/simulate`);
+    const gamesBooking = (
+      await authed(bibek.token)
+        .post(`/activities/${games.id}/bookings`)
+        .send(bookingBody(games.startsAt, 'WALLET'))
+    ).body.data.booking;
+    expect(gamesBooking.status).toBe('CONFIRMED');
+    await authed(bibek.token).post(`/me/bookings/${gamesBooking.id}/cancel`);
+    return { admin, asha, bibek, museum, games, booked, gamesBooking };
+  }
+
+  it('totals the money that came in, what was spent on activities and what wallets hold', async () => {
+    const { admin, museum, games } = await scenario();
+    expect(games.priceNpr).toBe(500);
+    const res = await authed(admin.token).get('/admin/revenue');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    const data = res.body.data;
+    expect(data.range).toEqual({ from: null, to: null });
+    expect(data.received).toEqual({
+      totalNpr: museum.priceNpr + 600,
+      count: 2,
+      bookingsNpr: museum.priceNpr,
+      topUpsNpr: 600,
+      simulatedNpr: museum.priceNpr + 600,
+    });
+    expect(data.events).toEqual({
+      paidBookings: 2,
+      grossNpr: museum.priceNpr + 500,
+      fromWalletNpr: 500,
+      refundedNpr: 500,
+      netNpr: museum.priceNpr,
+    });
+    expect(data.walletHeldNpr).toBe(600);
+    // All time, everything that came in was either spent on activities or is still in a wallet.
+    expect(data.received.totalNpr).toBe(data.events.netNpr + data.walletHeldNpr);
+
+    const byTitle = Object.fromEntries(data.byActivity.map((a) => [a.title, a]));
+    expect(byTitle['Museum morning']).toMatchObject({
+      activityId: museum.id,
+      paidBookings: 1,
+      payers: 1,
+      grossNpr: museum.priceNpr,
+      refundedNpr: 0,
+      netNpr: museum.priceNpr,
+    });
+    expect(byTitle['Board games and momo']).toMatchObject({
+      paidBookings: 1,
+      payers: 1,
+      grossNpr: 500,
+      refundedNpr: 500,
+      netNpr: 0,
+    });
+    // Every activity is listed, the best seller first.
+    const [[{ total }]] = await pool.query('SELECT COUNT(*) AS total FROM activities');
+    expect(data.byActivity).toHaveLength(total);
+    expect(data.byActivity[0].title).toBe('Museum morning');
+
+    const summary = await authed(admin.token).get('/admin/summary');
+    expect(summary.body.data.revenue).toEqual({ receivedNpr: museum.priceNpr + 600 });
+  });
+
+  it('limits the totals to a date range (wallets still show what they hold now)', async () => {
+    const { admin } = await scenario();
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const later = await authed(admin.token).get(`/admin/revenue?from=${future}`);
+    expect(later.status).toBe(200);
+    expect(later.body.data.range.from).toBe(future);
+    expect(later.body.data.received.totalNpr).toBe(0);
+    expect(later.body.data.events).toMatchObject({ grossNpr: 0, refundedNpr: 0 });
+    expect(later.body.data.walletHeldNpr).toBe(600);
+    expect(later.body.data.byActivity.every((a) => a.grossNpr === 0)).toBe(true);
+
+    const past = new Date(Date.now() - 3_600_000).toISOString();
+    const recent = await authed(admin.token).get(`/admin/revenue?from=${past}&to=${future}`);
+    expect(recent.body.data.received.count).toBe(2);
+
+    for (const query of ['from=yesterday', `from=${future}&to=${past}`, 'extra=1']) {
+      const bad = await authed(admin.token).get(`/admin/revenue?${query}`);
+      expect(bad.status).toBe(422);
+    }
+  });
+
+  it('lists who paid how much for which activity, newest first, with filters and paging', async () => {
+    const { admin, asha, bibek, museum, games, booked, gamesBooking } = await scenario();
+    const all = await authed(admin.token).get('/admin/payments');
+    expect(all.status).toBe(200);
+    expect(all.body.data.map((p) => `${p.purpose} ${p.method} ${p.status}`)).toEqual([
+      'BOOKING WALLET COMPLETE',
+      'TOP_UP ESEWA COMPLETE',
+      'TOP_UP ESEWA PENDING',
+      'BOOKING ESEWA COMPLETE',
+    ]);
+
+    const complete = await authed(admin.token).get('/admin/payments?status=COMPLETE&limit=2');
+    expect(complete.body.data).toHaveLength(2);
+    expect(complete.body.meta.nextBefore).toBe(complete.body.data[1].id);
+    expect(complete.body.data[0]).toMatchObject({
+      purpose: 'BOOKING',
+      method: 'WALLET',
+      amountNpr: 500,
+      simulated: false,
+      user: { userId: bibek.id, displayName: 'Bibek', status: 'ACTIVE' },
+      booking: {
+        id: gamesBooking.id,
+        reference: gamesBooking.reference,
+        status: 'CANCELLED',
+        attendeeName: 'Guest',
+        refundedNpr: 500,
+      },
+      activity: { id: games.id, title: 'Board games and momo' },
+    });
+    const next = await authed(admin.token).get(
+      `/admin/payments?status=COMPLETE&limit=2&before=${complete.body.meta.nextBefore}`,
+    );
+    expect(next.body.data.map((p) => p.activity?.title ?? null)).toEqual(['Museum morning']);
+    expect(next.body.data[0]).toMatchObject({
+      amountNpr: museum.priceNpr,
+      simulated: true,
+      providerRef: 'SIMULATED',
+      user: { userId: asha.id, displayName: 'Asha' },
+      booking: { id: booked.id, status: 'CONFIRMED', refundedNpr: 0 },
+    });
+    expect(next.body.meta.nextBefore).toBeNull();
+
+    const ids = async (query) =>
+      (await authed(admin.token).get(`/admin/payments?${query}`)).body.data.map(
+        (p) => `${p.user.displayName} ${p.purpose} ${p.amountNpr}`,
+      );
+    expect(await ids(`activityId=${museum.id}`)).toEqual([`Asha BOOKING ${museum.priceNpr}`]);
+    expect(await ids('q=bibek&purpose=TOP_UP')).toEqual(['Bibek TOP_UP 600']);
+    expect(await ids(`q=${asha.id}&status=PENDING`)).toEqual(['Asha TOP_UP 300']);
+    expect(await ids(`q=${gamesBooking.reference.toLowerCase()}`)).toEqual(['Bibek BOOKING 500']);
+    expect(await ids('method=WALLET')).toEqual(['Bibek BOOKING 500']);
+    expect(await ids(`from=${new Date(Date.now() + 60_000).toISOString()}`)).toEqual([]);
+    expect((await authed(admin.token).get('/admin/payments?status=PAID')).status).toBe(422);
   });
 });
 

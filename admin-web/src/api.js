@@ -7,10 +7,12 @@ const API = '/api/v1';
 const STORE = 'bhet.admin.session';
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, details) {
     super(message);
     this.status = status;
     this.code = code;
+    // For 422 VALIDATION_ERROR: [{ path: "schedules.0.startTime", message }]
+    this.details = details || [];
   }
 }
 
@@ -60,7 +62,12 @@ async function rawCall(method, path, body, token) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = json.error || {};
-    throw new ApiError(res.status, err.code, err.message || `Request failed (${res.status})`);
+    throw new ApiError(
+      res.status,
+      err.code,
+      err.message || `Request failed (${res.status})`,
+      err.details,
+    );
   }
   return json;
 }

@@ -60,6 +60,12 @@ class AboutScreen extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
+          const SizedBox(height: Spacing.xs),
+          Text(
+            S.demoPhotoCredit,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
         ],
       ),
     );

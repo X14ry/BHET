@@ -295,6 +295,8 @@ class Booking {
     required this.venueArea,
     required this.venueCity,
     required this.canCancel,
+    this.cancelledByBhet = false,
+    this.cancelReason,
     this.payment,
     this.attendeeName,
     this.contactPhone,
@@ -320,6 +322,8 @@ class Booking {
       venueArea: venue['area'] as String? ?? '',
       venueCity: venue['city'] as String? ?? '',
       canCancel: json['canCancel'] as bool? ?? false,
+      cancelledByBhet: json['cancelledByBhet'] as bool? ?? false,
+      cancelReason: json['cancelReason'] as String?,
       payment: json['payment'] == null
           ? null
           : Payment.fromJson(json['payment'] as Map<String, dynamic>),
@@ -344,6 +348,11 @@ class Booking {
   final String venueArea;
   final String venueCity;
   final bool canCancel;
+
+  /// A moderator cancelled it (for example the whole session), with the
+  /// reason they gave, if any. A paid place is then refunded to the wallet.
+  final bool cancelledByBhet;
+  final String? cancelReason;
   final Payment? payment;
   final String? attendeeName;
   final String? contactPhone;

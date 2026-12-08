@@ -29,6 +29,7 @@ class NotificationsScreen extends ConsumerWidget {
     AppNotificationType.newConnection => Icons.favorite_border_rounded,
     AppNotificationType.meetup => Icons.event_outlined,
     AppNotificationType.safetyCheckin => Icons.health_and_safety_outlined,
+    AppNotificationType.bookingCancelled => Icons.event_busy_outlined,
     AppNotificationType.other => Icons.notifications_none_rounded,
   };
 

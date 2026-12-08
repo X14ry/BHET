@@ -21,7 +21,8 @@
     "format": "prettier --write .",
     "test": "jest --runInBand",
     "test:watch": "jest --runInBand --watch",
-    "smoke": "node scripts/smoke.js"
+    "smoke": "node scripts/smoke.js",
+    "demo:photos": "node scripts/demo-photos.js"
   },
   "jest": {
     "testEnvironment": "node",

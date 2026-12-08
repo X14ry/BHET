@@ -347,6 +347,112 @@ code {
   font-size: 14px;
 }
 
+h2 {
+  font-size: 18px;
+  margin: 28px 0 12px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.stat.static {
+  cursor: default;
+}
+
+.stat.static:hover {
+  border-color: var(--border);
+}
+
+.stat .value {
+  overflow-wrap: anywhere;
+}
+
+.stat .note {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Tables (money) */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table th,
+.table td {
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.table thead th {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tr.selected > * {
+  background: var(--primary-soft);
+}
+
+.table .strong {
+  font-weight: 700;
+}
+
+.table .sub {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.link {
+  font: inherit;
+  font-weight: 600;
+  color: var(--primary);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Badges (text + colour, never colour alone) */
 .badge,
 .pill {
@@ -407,7 +513,8 @@ code {
 }
 
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -418,7 +525,8 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   outline: 2px solid var(--primary);
   outline-offset: 0;
   border-color: var(--primary);
@@ -443,6 +551,100 @@ select:focus {
   margin: 12px 0 0;
   color: var(--danger);
   font-size: 14px;
+}
+
+/* Environment badge (developer tools on) */
+.env-badge {
+  margin-right: auto;
+  margin-left: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Sessions */
+.session .small-text {
+  margin: 6px 0 0;
+}
+
+.cancel-session {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.attendees {
+  margin-top: 14px;
+}
+
+.card > h2:first-child {
+  margin-top: 0;
+}
+
+/* Activity form */
+textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  column-gap: 16px;
+}
+
+/* Long venue names must not stretch a select past its column. */
+.form-grid .field > input,
+.form-grid .field > select {
+  width: 100%;
+  min-width: 0;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.schedule {
+  margin: 18px 0 0;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.schedule legend {
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.schedule-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.schedule-row .field-error {
+  flex-basis: 100%;
+}
+
+.inline-field.check {
+  margin-top: 16px;
+}
+
+.inline-field.check input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
 }
 
 /* Buttons */
@@ -544,5 +746,40 @@ select:focus {
 
   .meta dt {
     margin-top: 6px;
+  }
+
+  /* Wide tables scroll sideways; stacked ones become one card per row. */
+  .table.wide {
+    min-width: 560px;
+  }
+
+  .table.stack thead {
+    display: none;
+  }
+
+  .table.stack tr {
+    display: block;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table.stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table.stack td {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 12px;
+    padding: 4px 14px;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .table.stack td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-weight: 600;
   }
 }

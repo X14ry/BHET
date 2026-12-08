@@ -13,6 +13,11 @@ enum NotificationTopic {
     'checkins',
     'Safety check-ins',
     '"Are you safe?" after a meetup has started',
+  ),
+  bookings(
+    'bookings',
+    'Bookings',
+    'When BHET cancels a session you booked (with your refund)',
   );
 
   const NotificationTopic(this.channelId, this.label, this.description);
@@ -31,6 +36,7 @@ class NotificationPreferences {
     this.connections = true,
     this.meetups = true,
     this.checkins = true,
+    this.bookings = true,
   });
 
   factory NotificationPreferences.decode(String? raw) {
@@ -44,6 +50,7 @@ class NotificationPreferences {
         connections: flag('connections'),
         meetups: flag('meetups'),
         checkins: flag('checkins'),
+        bookings: flag('bookings'),
       );
     } on FormatException {
       return const NotificationPreferences();
@@ -59,12 +66,14 @@ class NotificationPreferences {
   final bool connections;
   final bool meetups;
   final bool checkins;
+  final bool bookings;
 
   bool allows(NotificationTopic topic) => switch (topic) {
     NotificationTopic.messages => messages,
     NotificationTopic.connections => connections,
     NotificationTopic.meetups => meetups,
     NotificationTopic.checkins => checkins,
+    NotificationTopic.bookings => bookings,
   };
 
   NotificationPreferences withTopic(NotificationTopic topic, bool on) =>
@@ -74,6 +83,7 @@ class NotificationPreferences {
         connections: topic == NotificationTopic.connections ? on : connections,
         meetups: topic == NotificationTopic.meetups ? on : meetups,
         checkins: topic == NotificationTopic.checkins ? on : checkins,
+        bookings: topic == NotificationTopic.bookings ? on : bookings,
       );
 
   NotificationPreferences withPush(bool on) => NotificationPreferences(
@@ -82,6 +92,7 @@ class NotificationPreferences {
     connections: connections,
     meetups: meetups,
     checkins: checkins,
+    bookings: bookings,
   );
 
   String encode() => jsonEncode({
@@ -90,6 +101,7 @@ class NotificationPreferences {
     'connections': connections,
     'meetups': meetups,
     'checkins': checkins,
+    'bookings': bookings,
   });
 
   @override

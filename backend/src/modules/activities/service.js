@@ -57,6 +57,17 @@ async function schedulesFor(ids, db = pool) {
   return map;
 }
 
+/** "activityId:startMs" keys of cancelled sessions from now on (moderators cancel them). */
+async function cancelledSessions(ids, db = pool) {
+  if (ids.length === 0) return new Set();
+  const [rows] = await db.query(
+    `SELECT activity_id, starts_at FROM activity_session_cancellations
+     WHERE activity_id IN (?) AND starts_at >= CURRENT_TIMESTAMP(3)`,
+    [ids],
+  );
+  return new Set(rows.map((r) => `${r.activity_id}:${r.starts_at.getTime()}`));
+}
+
 /** Map "activityId:startMs" -> places taken, for sessions from now on. */
 async function takenPlaces(ids, db = pool) {
   if (ids.length === 0) return new Map();
@@ -82,12 +93,14 @@ async function availabilityKeys(userId, db = pool) {
 
 const fitsKey = (date) => `${nepalDate(date)}:${partOfDay(date)}`;
 
-function sessionsOf(row, schedules, taken, free) {
-  return upcomingSessions(schedules.get(row.id) ?? []).map((startsAt) => ({
-    startsAt,
-    spotsLeft: Math.max(0, row.capacity - (taken.get(`${row.id}:${startsAt.getTime()}`) ?? 0)),
-    fitsMyTime: free.has(fitsKey(startsAt)),
-  }));
+function sessionsOf(row, schedules, taken, free, cancelled) {
+  return upcomingSessions(schedules.get(row.id) ?? [])
+    .filter((startsAt) => !cancelled.has(`${row.id}:${startsAt.getTime()}`))
+    .map((startsAt) => ({
+      startsAt,
+      spotsLeft: Math.max(0, row.capacity - (taken.get(`${row.id}:${startsAt.getTime()}`) ?? 0)),
+      fitsMyTime: free.has(fitsKey(startsAt)),
+    }));
 }
 
 function venueDto(row, { detailed = false } = {}) {
@@ -137,14 +150,15 @@ function goingCounts(taken) {
 async function list(userId, { category, fitsMyTime } = {}) {
   const rows = await loadActivities({ category });
   const ids = rows.map((r) => r.id);
-  const [schedules, taken, free] = await Promise.all([
+  const [schedules, taken, free, cancelled] = await Promise.all([
     schedulesFor(ids),
     takenPlaces(ids),
     availabilityKeys(userId),
+    cancelledSessions(ids),
   ]);
   const going = goingCounts(taken);
   const items = rows.map((row) =>
-    summaryDto(row, sessionsOf(row, schedules, taken, free), going.get(row.id) ?? 0),
+    summaryDto(row, sessionsOf(row, schedules, taken, free, cancelled), going.get(row.id) ?? 0),
   );
   return fitsMyTime ? items.filter((a) => a.fitsMyTime) : items;
 }
@@ -173,10 +187,11 @@ async function connectionsGoing(userId, activityId) {
 async function get(userId, activityId) {
   const [row] = await loadActivities({ id: activityId });
   if (!row) throw ApiError.notFound('Activity not found', 'ACTIVITY_NOT_FOUND');
-  const [schedules, taken, free, connections, mine] = await Promise.all([
+  const [schedules, taken, free, cancelled, connections, mine] = await Promise.all([
     schedulesFor([row.id]),
     takenPlaces([row.id]),
     availabilityKeys(userId),
+    cancelledSessions([row.id]),
     connectionsGoing(userId, row.id),
     pool.query(
       `SELECT b.id, b.reference, b.starts_at, b.status FROM bookings b
@@ -186,7 +201,7 @@ async function get(userId, activityId) {
       [userId, row.id],
     ),
   ]);
-  const sessions = sessionsOf(row, schedules, taken, free);
+  const sessions = sessionsOf(row, schedules, taken, free, cancelled);
   return {
     ...summaryDto(row, sessions, goingCounts(taken).get(row.id) ?? 0),
     description: row.description,
@@ -223,6 +238,9 @@ async function lockSession(activityId, startsAt, db) {
       'That time is not one of the bookable sessions',
       'INVALID_SESSION',
     );
+  }
+  if ((await cancelledSessions([row.id], db)).has(`${row.id}:${session.getTime()}`)) {
+    throw ApiError.conflict('This session was cancelled', 'SESSION_CANCELLED');
   }
   const [counts] = await db.query(
     `SELECT COUNT(*) AS taken FROM bookings b

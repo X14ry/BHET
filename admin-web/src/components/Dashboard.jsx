@@ -1,3 +1,5 @@
+import { npr } from '../labels.js';
+
 /** The counts; each tile opens its tab. */
 export default function Dashboard({ summary, onOpen }) {
   const tiles = summary
@@ -7,6 +9,7 @@ export default function Dashboard({ summary, onOpen }) {
         [summary.pendingVerifications, 'Verifications to review', 'verifications'],
         [summary.users.active, 'Active users', 'users'],
         [summary.users.suspended, 'Suspended users', 'users'],
+        [npr(summary.revenue?.receivedNpr ?? 0), 'Money in (eSewa, all time)', 'money'],
       ]
     : [];
   return (

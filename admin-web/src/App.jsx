@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, currentSession, setSignedOutHandler, signOut } from './api.js';
+import Activities from './components/Activities.jsx';
 import Brand from './components/Brand.jsx';
 import Dashboard from './components/Dashboard.jsx';
+import DevTools from './components/DevTools.jsx';
 import Login from './components/Login.jsx';
+import Money from './components/Money.jsx';
 import Reports from './components/Reports.jsx';
 import Users from './components/Users.jsx';
 import Verifications from './components/Verifications.jsx';
@@ -13,6 +16,8 @@ const TABS = [
   ['reports', 'Reports'],
   ['verifications', 'Verifications'],
   ['users', 'Users'],
+  ['activities', 'Activities'],
+  ['money', 'Money'],
 ];
 
 function Badge({ id, count }) {
@@ -29,6 +34,8 @@ function Panel({ session, onSignOut }) {
   const toast = useToast();
   const [tab, setTab] = useState('dashboard');
   const [summary, setSummary] = useState(null);
+  // Developer tools exist only on a server that is not in production (404 there).
+  const [devStatus, setDevStatus] = useState(null);
   // Bumped after every action, so the open list reloads.
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -38,7 +45,14 @@ function Panel({ session, onSignOut }) {
     } catch (err) {
       if (err.code !== 'SIGNED_OUT') toast(err.message, true);
     }
+    try {
+      setDevStatus((await api('GET', '/admin/dev/status')).data);
+    } catch {
+      setDevStatus(null);
+    }
   }, [toast]);
+
+  const tabs = devStatus ? [...TABS, ['dev', 'Developer tools']] : TABS;
 
   useEffect(() => {
     loadSummary();
@@ -58,6 +72,11 @@ function Panel({ session, onSignOut }) {
     <ActionsProvider value={refresh}>
       <header className="topbar">
         <Brand />
+        {devStatus && (
+          <span id="env-badge" className="env-badge" title="Developer tools are on">
+            {devStatus.environment} · eSewa {devStatus.esewaMode.toLowerCase()}
+          </span>
+        )}
         <div className="who">
           <span id="who-email" className="muted">
             {session.email}
@@ -68,7 +87,7 @@ function Panel({ session, onSignOut }) {
         </div>
       </header>
       <nav className="tabs" role="tablist" aria-label="Sections">
-        {TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             role="tab"
@@ -89,6 +108,9 @@ function Panel({ session, onSignOut }) {
         {tab === 'reports' && <Reports refreshKey={refreshKey} />}
         {tab === 'verifications' && <Verifications refreshKey={refreshKey} />}
         {tab === 'users' && <Users refreshKey={refreshKey} />}
+        {tab === 'activities' && <Activities refreshKey={refreshKey} />}
+        {tab === 'money' && <Money refreshKey={refreshKey} />}
+        {tab === 'dev' && devStatus && <DevTools status={devStatus} refreshKey={refreshKey} />}
       </main>
     </ActionsProvider>
   );

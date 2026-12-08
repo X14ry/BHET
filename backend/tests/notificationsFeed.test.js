@@ -42,6 +42,7 @@ describe('/me/notifications', () => {
           count: 1,
           connectionId,
           meetupId: null,
+          bookingId: null,
           meetupStatus: null,
           actor: { userId: expect.any(Number), displayName: other },
           read: false,

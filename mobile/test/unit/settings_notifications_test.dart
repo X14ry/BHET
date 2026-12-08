@@ -38,6 +38,10 @@ void main() {
         routeForPush({'type': 'SAFETY_CHECKIN', 'meetupId': '9'}),
         AppRoutes.checkin(9),
       );
+      expect(
+        routeForPush({'type': 'BOOKING_CANCELLED', 'bookingId': '41'}),
+        AppRoutes.booking(41),
+      );
     });
 
     test('unknown types or missing ids open nothing', () {
@@ -52,6 +56,7 @@ void main() {
       expect(topicForPush('NEW_CONNECTION'), NotificationTopic.connections);
       expect(topicForPush('MEETUP'), NotificationTopic.meetups);
       expect(topicForPush('SAFETY_CHECKIN'), NotificationTopic.checkins);
+      expect(topicForPush('BOOKING_CANCELLED'), NotificationTopic.bookings);
       expect(topicForPush(null), isNull);
     });
   });
@@ -130,6 +135,23 @@ void main() {
       expect(alert.route, AppRoutes.checkin(900));
     });
 
+    test('a cancelled booking says what was refunded and opens it', () {
+      final paid = alertForEvent(
+        event('booking:cancelled', {'bookingId': 41, 'refundedNpr': 1500}),
+        1,
+      )!;
+      expect(paid.topic, NotificationTopic.bookings);
+      expect(paid.title, S.notifyBookingCancelledTitle);
+      expect(paid.body, contains('Rs 1,500 is back in your wallet'));
+      expect(paid.route, AppRoutes.booking(41));
+      final free = alertForEvent(
+        event('booking:cancelled', {'bookingId': 42, 'refundedNpr': 0}),
+        1,
+      )!;
+      expect(free.body, S.notifyBookingCancelledBody(0));
+      expect(alertForEvent(event('booking:cancelled', {}), 1), isNull);
+    });
+
     test('one notification id per screen', () {
       final a = alertForEvent(
         event('chat:message', {'connectionId': 5, 'senderId': 8}),
@@ -156,11 +178,20 @@ void main() {
     test('round-trip through storage; damaged values fall back', () {
       final prefs = const NotificationPreferences()
           .withTopic(NotificationTopic.messages, false)
+          .withTopic(NotificationTopic.bookings, false)
           .withPush(false);
       final decoded = NotificationPreferences.decode(prefs.encode());
       expect(decoded, prefs);
       expect(decoded.allows(NotificationTopic.messages), isFalse);
       expect(decoded.allows(NotificationTopic.checkins), isTrue);
+      expect(decoded.allows(NotificationTopic.bookings), isFalse);
+      // Saved before the Bookings topic existed: it defaults to on.
+      expect(
+        NotificationPreferences.decode(
+          '{"push":true,"messages":true,"connections":true,"meetups":true,"checkins":true}',
+        ).allows(NotificationTopic.bookings),
+        isTrue,
+      );
       expect(decoded.push, isFalse);
       expect(
         NotificationPreferences.decode('not json'),

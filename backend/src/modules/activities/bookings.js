@@ -84,6 +84,9 @@ function toDto(row, { detailed = false } = {}) {
         }
       : null,
     canCancel: canCancel(row),
+    // Cancelled by a moderator (a cancelled session, say), with the reason they gave
+    cancelledByBhet: Boolean(row.cancelled_by_admin),
+    cancelReason: row.cancel_reason,
     createdAt: row.created_at,
     ...(detailed && {
       attendeeName: row.attendee_name,

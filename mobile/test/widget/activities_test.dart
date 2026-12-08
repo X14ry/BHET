@@ -1,4 +1,5 @@
 import 'package:bhet/core/l10n/app_strings.dart';
+import 'package:bhet/core/router/app_router.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/features/activities/data/repository/esewa_launcher.dart';
 import 'package:bhet/features/activities/presentation/screens/activities_screen.dart';
@@ -136,6 +137,33 @@ void main() {
     );
     expect(backend.bookings.single['status'], 'CANCELLED');
     expect(find.text(S.bookingCancelled), findsOneWidget);
+  });
+
+  testWidgets('a booking BHET cancelled says why, and that it was refunded', (
+    tester,
+  ) async {
+    final backend = FakeBackend(profileComplete: true);
+    await pumpAt(tester, backend, '/activities');
+    await tapVisible(tester, find.text('Heritage photo walk'));
+    await tapVisible(tester, find.text(S.joinForFree));
+    await walkToPay(tester, hasPin: false);
+    await tapVisible(tester, find.text(S.confirmBooking));
+
+    // A moderator cancels the session; the person opens the booking later.
+    backend.bookings.single
+      ..['status'] = 'CANCELLED'
+      ..['cancelledByBhet'] = true
+      ..['cancelReason'] = 'The square is closed for a festival';
+    await goTo(tester, '/activities');
+    await goTo(tester, AppRoutes.booking(backend.bookings.single['id'] as int));
+    expect(find.byType(BookingDetailScreen), findsOneWidget);
+    expect(
+      find.text(
+        S.cancelledByBhet('The square is closed for a festival', paid: false),
+      ),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(FilledButton, S.cancelBooking), findsNothing);
   });
 
   testWidgets('a paid activity with eSewa: the server-signed form is opened, '

@@ -13,8 +13,13 @@ const MEETUP_TEXT = Object.freeze({
   COMPLETED: 'marked the meetup as completed',
 });
 
-/** `{ title, body }` for one event. `name` is the other person's display name. */
-function textFor({ type, name = 'Someone', count = 1, meetupStatus = null }) {
+const rupees = (amount) => `Rs ${Number(amount).toLocaleString('en-IN')}`;
+
+/**
+ * `{ title, body }` for one event. `name` is the other person's display name;
+ * `refundedNpr` is what a cancelled booking put back in the wallet.
+ */
+function textFor({ type, name = 'Someone', count = 1, meetupStatus = null, refundedNpr = 0 }) {
   switch (type) {
     case 'CHAT_MESSAGE':
       return {
@@ -32,6 +37,14 @@ function textFor({ type, name = 'Someone', count = 1, meetupStatus = null }) {
       return {
         title: 'Are you safe?',
         body: 'How did your meetup go? Tap to mark it completed or get help.',
+      };
+    case 'BOOKING_CANCELLED':
+      return {
+        title: 'Booking cancelled',
+        body:
+          refundedNpr > 0
+            ? `BHET cancelled one of your bookings. ${rupees(refundedNpr)} is back in your wallet.`
+            : 'BHET cancelled one of your bookings. Tap to see why.',
       };
     default:
       return { title: 'BHET', body: '' };
