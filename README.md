@@ -390,6 +390,7 @@ Generated Photos' free licence requires a visible attribution link wherever the 
 | `npm run dev` | Start with auto-reload (nodemon) |
 | `npm start` | Start without reload |
 | `npm run migrate` | Apply pending SQL migrations |
+| `npm run migrate:down` | Roll back the latest migration (`-- --steps N`, or `-- --to 008` to keep 008 and roll back what came after; `--confirm` needed in production). Every migration from `008` has a down file in `db/migrations/down/`; 001-007 can't be rolled back. |
 | `npm run seed` | Run idempotent seeds (safe to repeat); demo users are skipped when `NODE_ENV=production` |
 | `npm run db:reset` | Drop, migrate and seed the dev database (refused in production) |
 | `npm run lint` | ESLint (0 warnings allowed) + Prettier check |
@@ -397,6 +398,7 @@ Generated Photos' free licence requires a visible attribution link wherever the 
 | `npm run make-admin -- <email>` | Give an existing account the moderator role (`--revoke` to remove it) |
 | `npm run docs:routes` | Regenerate the route index in `backend/docs/API.md` from the code |
 | `npm test` | Jest suite; recreates the `bhet_test` database each run |
+| `npm run test:coverage` | The same with coverage; fails if coverage falls below the floor in `package.json` (`jest.coverageThreshold`) |
 | `npm run smoke` | End-to-end smoke test against the **running** dev server (`tests/smoke.md`) |
 | `npm run demo:photos -- <folder>` | Attach AI-generated faces `01.jpg` … `40.jpg` to the demo accounts (`--list` shows who is who) |
 
@@ -413,6 +415,16 @@ flutter analyze
 flutter test
 ```
 
+**Flavors.** The Android app has three flavors, and every `flutter run` / `flutter build` needs `--flavor` (`lib/core/config/flavor.dart`, `android/app/build.gradle.kts`):
+
+| Flavor | App (id) | API | Config file | Developer extras |
+| --- | --- | --- | --- | --- |
+| `dev` | BHET Dev (`com.bhet.bhet.dev`) | your laptop, plain HTTP allowed | `config/dev.json` | Change server address, dev email-code hint, component gallery, Simulate payment |
+| `staging` | BHET Beta (`com.bhet.bhet.staging`) | public staging API, HTTPS only | `config/staging.json` | Simulate payment (eSewa test mode only) |
+| `prod` | BHET (`com.bhet.bhet`) | production API, HTTPS only | `config/prod.json` | none: they are compiled out |
+
+Copy `config/<flavor>.example.json` to `config/<flavor>.json` (git-ignored) and fill in the address. The three flavors install side by side. **Push** works in a flavor only when `android/app/google-services.json` lists its application id: add the Android app `com.bhet.bhet.dev` (and later `.staging`) to the Firebase project, then download the file again. Until then that flavor builds and runs without push, and Gradle prints a `BHET:` warning.
+
 ### Running on a real Android phone
 
 1. Enable **Developer options → USB debugging** on the phone and connect it by USB. `flutter devices` should list it.
@@ -425,16 +437,16 @@ flutter test
    ```
 6. Run the app. Copy `mobile/config/dev.example.json` to `mobile/config/dev.json` (git-ignored), put your laptop's IP in it, then:
    ```bash
-   flutter run --dart-define-from-file=config/dev.json
+   flutter run --flavor dev --dart-define-from-file=config/dev.json
    # or, without the file:
-   flutter run --dart-define=API_BASE_URL=http://<laptop-ip>:4000/api/v1
+   flutter run --flavor dev --dart-define=API_BASE_URL=http://<laptop-ip>:4000/api/v1
    ```
    **Always pass one of these on a real phone.** Without them the app uses `http://10.0.2.2:4000/api/v1`, which only exists inside the Android emulator (it is the emulator's alias for the host machine). On a phone, every request then waits until it times out. A debug build says so: "Can't reach the BHET server … This build uses http://10.0.2.2:4000, which only works in the Android emulator."
-   On the **Android emulator**, a plain `flutter run` is enough.
+   On the **Android emulator**, `flutter run --flavor dev` is enough.
 
-   **Android Studio / VS Code:** the **Run** button passes the file too, once the run configuration has it. In Android Studio go to *Run → Edit Configurations… → (your Flutter configuration) → Additional run args* and enter `--dart-define-from-file=config/dev.json`. `mobile/.vscode/launch.json` already has it for VS Code.
+   **Android Studio / VS Code:** the **Run** button passes the flavor and the file too, once the run configuration has them. In Android Studio go to *Run → Edit Configurations… → (your Flutter configuration)*, set *Build flavor* to `dev` and *Additional run args* to `--dart-define-from-file=config/dev.json`. `mobile/.vscode/launch.json` already has both for VS Code.
 
-   **Already installed a build without the address?** There's no need to rebuild. On the "No connection" screen (or the login screen, or *Settings → Server address*) tap **Change server address** and enter the laptop's address, for example `192.168.31.60:4000`. The app checks that the server answers at `/health`, saves the address on the phone and restarts on it. A saved address wins over the one in the build; **Use the built-in address** removes it. The option appears in debug builds and in builds made without an address; release builds made with an address don't show it.
+   **Already installed a build without the address?** There's no need to rebuild. On the "No connection" screen (or the login screen, or *Settings → Server address*) tap **Change server address** and enter the laptop's address, for example `192.168.31.60:4000`. The app checks that the server answers at `/health`, saves the address on the phone and restarts on it. A saved address wins over the one in the build; **Use the built-in address** removes it. The option exists only in the **dev** flavor (in debug builds, and in builds made without an address); staging and prod never show it.
 7. **Check it works:** register a new account. With `NODE_ENV=development` the 6-digit code is shown in the app ("Development build: your code is …") and printed in the backend console. Verify, then log in; a new account goes to the four-step profile setup, then preferences, then Discover. You can also log in straight away as a demo user (`demo01@demo.bhet.test` / `BhetDemo2026`), whose profile is complete, so they land on Discover.
 
 If the app says it can't reach BHET:
@@ -442,7 +454,7 @@ If the app says it can't reach BHET:
 - open `http://<laptop-ip>:4000/api/v1/health` in the **phone's** browser;
 - if that fails, it's the network or firewall, not the app.
 
-The app allows plain HTTP for this local setup (`usesCleartextTraffic` on Android, `NSAllowsLocalNetworking` on iOS); remove those once the API is served over HTTPS.
+Only the **dev** flavor allows plain HTTP for this local setup (`usesCleartextTraffic`, set per flavor in `android/app/build.gradle.kts`). iOS still has `NSAllowsLocalNetworking`; it goes when iOS gets flavors.
 
 **First time on a new laptop:** `flutter doctor` must show ✓ for *Android toolchain*. If it says "cmdline-tools component is missing" or "Android license status unknown", see [Troubleshooting](#12-troubleshooting). The first Gradle build downloads a lot (about 40 minutes on a slow link); later builds take about 3 minutes.
 
@@ -452,14 +464,14 @@ The API address is compiled in, so build with the laptop's LAN IP:
 
 ```bash
 cd mobile
-flutter build apk --release --dart-define=API_BASE_URL=http://<laptop-ip>:4000/api/v1
-# -> mobile/build/app/outputs/flutter-apk/app-release.apk
-flutter install --release        # installs it on the connected phone
+flutter build apk --flavor dev --release --dart-define-from-file=config/dev.json
+# -> mobile/build/app/outputs/flutter-apk/app-dev-release.apk
+flutter install --flavor dev --release        # installs it on the connected phone
 ```
 
-Or copy `app-release.apk` to the phone and open it (allow "install unknown apps" for the file manager). If the laptop's IP changes on another network, build again with the new IP.
+Or copy `app-dev-release.apk` to the phone and open it (allow "install unknown apps" for the file manager). If the laptop's IP changes on another network, build again with the new IP.
 
-**Signing.** Without extra setup the release APK is signed with the **debug key**. That is fine for the demo, but it must not be published. To sign with your own key:
+**Signing.** Without extra setup a **dev** release APK is signed with the **debug key**. That is fine for the demo, but it must not be published. **Staging and prod release builds refuse to build without your own key.** To sign with your own key:
 
 1. Create an upload keystore once (keep it and its passwords safe; they can't be recovered):
    ```bash
@@ -534,12 +546,14 @@ Run these before a hand-in or demo. Each one ends in a clear pass or fail.
 | Clean database | `npm run db:reset` (or `migrate` + `seed` on an empty DB) | 6 migrations applied, 3 seed files, 40 demo users, 7 activities |
 | Server | `npm run dev`, then `curl http://localhost:4000/api/v1/health` | `{"data":{"status":"ok","db":"up"}}` |
 | Smoke test | `npm run smoke` (server running) | `SMOKE TEST PASSED (9 steps)`: register 2 → profiles → mutual like → socket message → meetup proposed + accepted → block → hidden from discovery ([details](backend/tests/smoke.md)) |
-| Admin panel | `cd admin-web && npm install && npm run build` | `✓ built`; `http://localhost:4000/admin/` shows the sign-in page |
+| Admin panel | `cd admin-web && npm install && npm run lint && npm test && npm run build` | lint clean, Vitest passes, `✓ built`; `http://localhost:4000/admin/` shows the sign-in page |
 | Mobile packages | `cd mobile && flutter pub get` | resolves |
 | Mobile analyzer | `flutter analyze` | `No issues found!` |
 | Mobile tests | `flutter test` | all pass (live tests are skipped unless enabled, see `mobile/README.md`) |
-| Release build | `flutter build apk --release --dart-define=API_BASE_URL=...` | `app-release.apk` built |
-| Device | `flutter run --dart-define=API_BASE_URL=...` on a phone | the [demo script](#5-demo-script-the-5-evaluation-tasks) works |
+| Release build | `flutter build apk --flavor dev --release --dart-define-from-file=config/dev.json` | `app-dev-release.apk` built |
+| Device | `flutter run --flavor dev --dart-define-from-file=config/dev.json` on a phone | the [demo script](#5-demo-script-the-5-evaluation-tasks) works |
+
+**CI.** `.github/workflows/ci.yml` runs the backend (lint, `npm audit` of production dependencies, tests with the coverage floor, against a MySQL 8 service), the admin panel (lint, tests, build, and a check that the committed build in `backend/public/admin` is up to date) and the app (`flutter analyze`, `flutter test`) on every push and pull request.
 
 **Results:** the Phase 10 run (2026-11-29) is in the [Phase 10 notes](#phase-10-hardening-and-handover). The latest mobile run (2026-12-02, after the redesign) is in the [STEP 8 notes](#step-8-polish): analyzer clean, 355 tests passed, debug APK built. The latest backend run is from STEP 7 (2026-12-01): 418 tests passed. The device gate is still open (see [Known limitations](#8-known-limitations)).
 
@@ -936,7 +950,7 @@ There is no email provider. With `NODE_ENV=development` each verification or res
 
 After Phase 10 the app was restyled to match two Figma overview boards (35 frames, pink + teal), one step at a time. Every earlier feature was kept. The new features the designs needed were added: activities and booking with eSewa, the wallet, simulated identity verification and the notifications list (see [eSewa](#payments-esewa-test-mode-by-default) and `backend/docs/API.md`).
 
-- **Theme:** `lib/core/theme` (`BhetColors`, Material 3 light + dark, Plus Jakarta Sans bundled in `assets/fonts`). The shared components are in `lib/core/widgets`; a debug-only gallery shows each one in every state (`flutter run --route=/dev/components`).
+- **Theme:** `lib/core/theme` (`BhetColors`, Material 3 light + dark, Plus Jakarta Sans bundled in `assets/fonts`). The shared components are in `lib/core/widgets`; a debug-only gallery shows each one in every state (`flutter run --flavor dev --route=/dev/components`).
 - **One deliberate colour change:** buttons and pink text use `#D0286C`, a little deeper than the Figma `#E83880`. The Figma pink on the mint background is below the 4.5:1 contrast that the accessibility tests require. `#E83880` is still used for large areas (splash, icon, gradients).
 
 #### STEP 8: polish

@@ -2,13 +2,13 @@
     <!-- Talks to the BHET API. (Flutter only adds this to debug builds by default.) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- usesCleartextTraffic: the demo API runs on a laptop over plain HTTP
-         (http://<laptop-ip>:4000). Remove it once the API is served over HTTPS. -->
+    <!-- appName and usesCleartextTraffic come from the flavor (app/build.gradle.kts):
+         only the dev flavor may use plain HTTP, to reach the API on your laptop. -->
     <application
-        android:label="BHET"
+        android:label="${appName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
         <activity
             android:name=".MainActivity"
             android:exported="true"

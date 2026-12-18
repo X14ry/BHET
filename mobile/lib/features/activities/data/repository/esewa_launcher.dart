@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../../../core/config/flavor.dart';
+import '../../../../core/dev/dev_strings.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/spacing.dart';
 import '../../../../core/widgets/status_banner.dart';
@@ -164,8 +166,9 @@ class _EsewaPaymentPageState extends State<EsewaPaymentPage> {
         children: [
           if (widget.checkout.testMode)
             EsewaTestModeBar(
-              onSimulate: () =>
-                  _finish(const EsewaReturn(EsewaOutcome.simulated)),
+              onSimulate: kPaymentSimulator
+                  ? () => _finish(const EsewaReturn(EsewaOutcome.simulated))
+                  : null,
             ),
           if (_progress < 100) LinearProgressIndicator(value: _progress / 100),
           Expanded(child: WebViewWidget(controller: _controller)),
@@ -175,13 +178,15 @@ class _EsewaPaymentPageState extends State<EsewaPaymentPage> {
   }
 }
 
-/// Above the eSewa page in test mode: what to log in with, and a way to
-/// simulate the payment when eSewa's sandbox login is down (the server
-/// refuses it outside test mode: docs/API.md -> simulate).
+/// Above the eSewa page in test mode: what to log in with and, in dev and
+/// staging builds ([kPaymentSimulator]), a way to simulate the payment when
+/// eSewa's sandbox login is down (the server refuses it outside test mode:
+/// docs/API.md -> simulate). The prod build has only the banner.
 class EsewaTestModeBar extends StatelessWidget {
-  const EsewaTestModeBar({super.key, required this.onSimulate});
+  const EsewaTestModeBar({super.key, this.onSimulate});
 
-  final VoidCallback onSimulate;
+  /// Null hides the simulate option.
+  final VoidCallback? onSimulate;
 
   @override
   Widget build(BuildContext context) {
@@ -191,17 +196,19 @@ class EsewaTestModeBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const StatusBanner(kind: StatusKind.info, message: S.esewaTestMode),
-          const SizedBox(height: Spacing.xs),
-          Text(
-            S.esewaSimulateHint,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: Spacing.xs),
-          OutlinedButton.icon(
-            onPressed: onSimulate,
-            icon: const Icon(Icons.science_outlined),
-            label: const Text(S.esewaSimulate),
-          ),
+          if (kPaymentSimulator && onSimulate != null) ...[
+            const SizedBox(height: Spacing.xs),
+            Text(
+              DevStrings.esewaSimulateHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: Spacing.xs),
+            OutlinedButton.icon(
+              onPressed: onSimulate,
+              icon: const Icon(Icons.science_outlined),
+              label: const Text(DevStrings.esewaSimulate),
+            ),
+          ],
         ],
       ),
     );

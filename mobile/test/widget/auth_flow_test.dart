@@ -1,4 +1,5 @@
 import 'package:bhet/core/l10n/app_strings.dart';
+import 'package:bhet/core/dev/dev_strings.dart';
 import 'package:bhet/core/network/session_events.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/features/auth/presentation/screens/login_screen.dart';
@@ -61,7 +62,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, S.createAccount));
       await pumpUntilFound(tester, find.byType(VerifyEmailScreen));
 
-      expect(find.text(S.devOtp('482913')), findsOneWidget);
+      expect(find.text(DevStrings.devOtp('482913')), findsOneWidget);
       await tester.enterText(field(S.code), '000000');
       await tester.tap(find.widgetWithText(FilledButton, S.verify));
       await pumpUntilFound(
@@ -194,7 +195,7 @@ void main() {
 
       await pumpUntilFound(tester, find.byType(VerifyEmailScreen));
       expect(find.text(S.verifyBody('new@example.test')), findsOneWidget);
-      expect(find.text(S.devOtp('135790')), findsOneWidget);
+      expect(find.text(DevStrings.devOtp('135790')), findsOneWidget);
       expect(api.calls('POST', '/auth/resend-otp').single.data, {
         'email': 'new@example.test',
         'purpose': 'VERIFY_EMAIL',

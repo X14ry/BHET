@@ -1,0 +1,125 @@
+# Continuous integration: every push and pull request runs the same checks
+# as a phase sign-off (docs/UPGRADE_PLAN.md, "Ground rules").
+#
+#   backend  lint, tests (MySQL 8 service) with the coverage floor
+#   admin    lint, tests, production build
+#   mobile   flutter analyze, flutter test
+#
+# No repository secrets are needed: the backend's test settings are made up
+# here (the JWT secrets are random per run and the database is thrown away).
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (lint, tests, coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: silent
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USER: root
+      DB_PASSWORD: ci-root
+      DB_NAME: bhet_test
+      BCRYPT_COST: '10'
+      CORS_ORIGIN: '*'
+      UPLOAD_DIR: uploads-test
+      PUBLIC_BASE_URL: http://localhost:4001
+      STORAGE_DRIVER: local
+      FCM_ENABLED: 'false'
+      ESEWA_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The production runtime (package.json engines).
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Generate test secrets
+        run: |
+          echo "JWT_ACCESS_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+          echo "JWT_REFRESH_SECRET=$(openssl rand -hex 48)" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Tests with coverage floor
+        run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: backend/coverage/lcov.info
+          if-no-files-found: ignore
+
+  admin:
+    name: Admin panel (lint, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: admin-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Vitest 5 and jsdom need Node 22.12+ (admin-web/package.json engines).
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: admin-web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: The committed admin build is up to date
+        # npm run build writes backend/public/admin, which is committed so the
+        # API server can serve it. A difference means someone forgot to rebuild.
+        run: git diff --stat --exit-code -- ../backend/public/admin
+
+  mobile:
+    name: Mobile (analyze, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          # Keep in step with the version used locally (flutter --version).
+          flutter-version: '3.47.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

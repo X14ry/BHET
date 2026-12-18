@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/flavor.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/utils/submit_notifier.dart';
 import '../../auth/providers/auth_controller.dart';
@@ -95,7 +96,7 @@ Future<Payment> payWithEsewa(
   required EsewaCheckout checkout,
 }) async {
   final back = await ref.read(esewaLauncherProvider).open(context, checkout);
-  if (back.outcome == EsewaOutcome.simulated) {
+  if (kPaymentSimulator && back.outcome == EsewaOutcome.simulated) {
     return _repo(ref).simulatePayment(paymentId);
   }
   return _repo(ref).verifyPayment(

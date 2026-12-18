@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/flavor.dart';
+import '../../../../core/dev/dev_strings.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/spacing.dart';
@@ -41,18 +43,23 @@ class ApiErrorBanner extends StatelessWidget {
   }
 }
 
-/// Development builds only: the server returns the emailed code (email is
-/// simulated), and this shows it so the flow can be demonstrated.
+/// Dev flavor only: a server with NODE_ENV=development returns the emailed
+/// code (email is simulated), and this shows it so the flow can be
+/// demonstrated. Other flavors never show it, whatever the server sends.
 class DevOtpBanner extends ConsumerWidget {
   const DevOtpBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (!kDevTools) return const SizedBox.shrink();
     final code = ref.watch(devOtpHintProvider);
     if (code == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: Spacing.md),
-      child: StatusBanner(kind: StatusKind.info, message: S.devOtp(code)),
+      child: StatusBanner(
+        kind: StatusKind.info,
+        message: DevStrings.devOtp(code),
+      ),
     );
   }
 }

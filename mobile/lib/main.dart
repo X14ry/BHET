@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/config/app_config.dart';
+import 'core/config/flavor.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/widgets/restart_scope.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // A server address saved on the phone wins over the one in the build,
-  // so a build made without config/dev.json still reaches the laptop.
-  AppConfig.useSavedBaseUrl(await _savedServerAddress());
+  // Dev flavor: a server address saved on the phone wins over the one in
+  // the build, so a build made without config/dev.json still reaches the
+  // laptop. Staging and prod always use the address they were built with.
+  if (kDevTools) AppConfig.useSavedBaseUrl(await _savedServerAddress());
   runApp(
     // "Change server address" starts everything below over.
     RestartScope(

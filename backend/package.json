@@ -15,11 +15,13 @@
     "create-admin": "node scripts/create-admin.js",
     "docs:routes": "node scripts/api-routes.js --write",
     "migrate": "node db/migrate.js",
+    "migrate:down": "node db/migrate.js --down",
     "seed": "node db/seed.js",
     "db:reset": "node db/migrate.js --fresh && node db/seed.js",
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
     "test": "jest --runInBand",
+    "test:coverage": "jest --runInBand --coverage",
     "test:watch": "jest --runInBand --watch",
     "smoke": "node scripts/smoke.js",
     "demo:photos": "node scripts/demo-photos.js"
@@ -31,7 +33,23 @@
       "<rootDir>/tests/**/*.test.js"
     ],
     "testTimeout": 20000,
-    "maxWorkers": 1
+    "maxWorkers": 1,
+    "collectCoverageFrom": [
+      "src/**/*.js",
+      "db/*.js"
+    ],
+    "coverageReporters": [
+      "text-summary",
+      "lcov"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 93,
+        "branches": 83,
+        "functions": 95,
+        "lines": 94
+      }
+    }
   },
   "dependencies": {
     "bcrypt": "6.0.0",

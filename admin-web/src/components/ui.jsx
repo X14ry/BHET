@@ -167,6 +167,8 @@ export function useLoad(load, deps) {
     return () => {
       live = false;
     };
+    // The caller lists what `load` depends on (like useEffect's own list).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return [data, setData];
 }

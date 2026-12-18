@@ -1,4 +1,5 @@
 import 'package:bhet/core/l10n/app_strings.dart';
+import 'package:bhet/core/dev/dev_strings.dart';
 import 'package:bhet/core/router/app_router.dart';
 import 'package:bhet/core/storage/key_value_store.dart';
 import 'package:bhet/features/activities/data/repository/esewa_launcher.dart';
@@ -215,9 +216,21 @@ void main() {
       ),
     );
     expect(find.text(S.esewaTestMode), findsOneWidget);
-    expect(find.text(S.esewaSimulateHint), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, S.esewaSimulate));
+    expect(find.text(DevStrings.esewaSimulateHint), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, DevStrings.esewaSimulate),
+    );
     expect(simulated, 1);
+  });
+
+  testWidgets('without a simulate callback (prod builds) the bar only shows '
+      'the test login', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: EsewaTestModeBar())),
+    );
+    expect(find.text(S.esewaTestMode), findsOneWidget);
+    expect(find.text(DevStrings.esewaSimulate), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
   });
 
   testWidgets('an eSewa payment the payer gives up on says so and stays on '

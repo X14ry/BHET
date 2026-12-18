@@ -6,16 +6,16 @@ Flutter client for BHET (Android first, iOS-compatible). Setup, real-device inst
 flutter pub get
 flutter analyze            # must report "No issues found!"
 flutter test               # unit + widget tests (live tests are skipped)
-flutter run --dart-define=API_BASE_URL=http://<laptop-ip>:4000/api/v1
+flutter run --flavor dev --dart-define-from-file=config/dev.json
 ```
 
-The API address is a compile-time setting (`lib/core/config/app_config.dart`). Without it the app uses `http://10.0.2.2:4000/api/v1`, the Android **emulator**'s alias for the host machine. A real phone needs the laptop's LAN IP.
+Every run and build needs a flavor: `dev`, `staging` or `prod` (`lib/core/config/flavor.dart`; table in the root README, section 4). The API address is a compile-time setting (`lib/core/config/app_config.dart`), read from `config/<flavor>.json`. Without it the app uses `http://10.0.2.2:4000/api/v1`, the Android **emulator**'s alias for the host machine. A real phone needs the laptop's LAN IP.
 
 ## Code layout
 
 | Path | Contents |
 | --- | --- |
-| `lib/core/config/` | `AppConfig`: API URL, timeouts |
+| `lib/core/config/` | `AppConfig`: API URL, timeouts; `Flavor`: dev / staging / prod and which developer extras each has |
 | `lib/core/network/` | `dio_client.dart` (dio + providers), `auth_interceptor.dart` (token + single-flight refresh), `api_exception.dart` (typed errors, friendly messages), `session_events.dart` |
 | `lib/core/storage/` | encrypted key-value store (Keystore/Keychain), `TokenStorage` |
 | `lib/core/theme/` | Material 3 light/dark themes, colours, spacing scale |

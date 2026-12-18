@@ -47,6 +47,7 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Your own API address for `flutter run --dart-define-from-file=config/dev.json`
-# (copy config/dev.example.json).
-/config/dev.json
+# Your own per-flavor settings for `--dart-define-from-file=config/<flavor>.json`
+# (copy config/<flavor>.example.json). Only the examples are committed.
+/config/*.json
+!/config/*.example.json

@@ -52,6 +52,15 @@ async function book(user, title, overrides = {}) {
     });
 }
 
+/** The first session that starts more than 25 hours from now (still cancellable). */
+async function sessionMoreThanADayAway(user, title) {
+  const session = (await detail(user, title)).sessions.find(
+    (s) => Date.parse(s.startsAt) - Date.now() > 25 * 3_600_000,
+  );
+  expect(session).toBeDefined();
+  return session;
+}
+
 /** What eSewa appends to the success URL for a completed payment. */
 function successData(uuid, total, { secret } = {}) {
   const fields = {
@@ -144,7 +153,10 @@ describe('GET /activities/:id', () => {
 describe('booking a free activity', () => {
   it('is confirmed at once and takes a place; once per session', async () => {
     const user = await makeUser();
+    // A session more than a day away, so `canCancel` doesn't depend on the time the test runs.
+    const later = await sessionMoreThanADayAway(user, 'Heritage photo walk');
     const res = await book(user, 'Heritage photo walk', {
+      startsAt: later.startsAt,
       contactPhone: '+977 981-234 5678',
       notes: 'Bringing a film camera',
     });
@@ -162,10 +174,10 @@ describe('booking a free activity', () => {
       activity: { title: 'Heritage photo walk' },
     });
     const after = await detail(user, 'Heritage photo walk');
-    expect(after.sessions[0].spotsLeft).toBe(14);
+    expect(after.sessions.find((s) => s.startsAt === later.startsAt).spotsLeft).toBe(14);
     expect(after.myBookings).toHaveLength(1);
 
-    const again = await book(user, 'Heritage photo walk');
+    const again = await book(user, 'Heritage photo walk', { startsAt: later.startsAt });
     expect(again.status).toBe(409);
     expect(again.body.error.code).toBe('ALREADY_BOOKED');
   });

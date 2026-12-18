@@ -37,7 +37,7 @@ import '../../../core/widgets/tip_card.dart';
 
 /// Every shared widget in every state, for checking the design system
 /// against Figma. Debug and profile builds only: open it with
-/// `flutter run --route=/dev/components`.
+/// `flutter run --flavor dev --route=/dev/components`.
 ///
 /// The bar at the top switches light/dark and the text size (100%, 150%,
 /// 200%) for the widgets below it, without changing the app's settings.

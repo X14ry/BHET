@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../config/flavor.dart';
 import '../../features/auth/presentation/screens/change_password_screen.dart';
 import '../../features/activities/presentation/screens/activities_screen.dart';
 import '../../features/activities/presentation/screens/activity_detail_screen.dart';
@@ -175,8 +176,9 @@ abstract final class AppRoutes {
   }
 }
 
-/// Developer screens exist in debug and profile builds, never in release.
-const devRoutesEnabled = !kReleaseMode;
+/// Developer screens exist in debug and profile builds of the dev and
+/// staging flavors, never in release builds or the prod flavor.
+const devRoutesEnabled = !kReleaseMode && Flavor.current != Flavor.prod;
 
 /// Where a request for [location] should go, given the session. Pure, so
 /// it is unit-tested on its own.

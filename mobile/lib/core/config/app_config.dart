@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import 'flavor.dart';
+
 /// App-wide configuration.
 ///
 /// The API address comes from, in this order:
 ///
-/// 1. the address saved on the phone (Change server address, see
-///    `server_address_dialog.dart`), so a build made without the address
-///    still works after one setting;
+/// 1. dev flavor only: the address saved on the phone (Change server
+///    address, see `server_address_dialog.dart`), so a build made without
+///    the address still works after one setting;
 /// 2. the address given when building:
 ///
 ///      flutter run --dart-define-from-file=config/dev.json
@@ -54,12 +56,26 @@ abstract final class AppConfig {
   /// The default address only works inside the Android emulator.
   static const String emulatorBaseUrl = 'http://10.0.2.2:4000/api/v1';
 
-  /// Whether the "Change server address" option is offered: in debug
-  /// builds, in builds made without an address, and once one was saved
-  /// (so it can be changed back). Release builds made with an address never
-  /// show it to users.
+  /// Whether the "Change server address" option is offered: only in the
+  /// dev flavor, and there in debug builds, in builds made without an
+  /// address, and once one was saved (so it can be changed back). Staging
+  /// and prod builds never offer it ([Flavor]).
   static bool get canChangeServer =>
-      kDebugMode || !builtWithAddress || _savedBaseUrl != null;
+      kDevTools &&
+      canChangeServerIn(
+        Flavor.current,
+        debug: kDebugMode,
+        builtWithAddress: builtWithAddress,
+        hasSavedAddress: _savedBaseUrl != null,
+      );
+
+  /// [canChangeServer] for any flavor and build (pure, for tests).
+  static bool canChangeServerIn(
+    Flavor flavor, {
+    required bool debug,
+    required bool builtWithAddress,
+    required bool hasSavedAddress,
+  }) => flavor.hasDevTools && (debug || !builtWithAddress || hasSavedAddress);
 
   /// Turns what someone typed ("192.168.1.10", "192.168.1.10:4000",
   /// "http://192.168.1.10:4000" or a full ".../api/v1" address) into the
@@ -100,12 +116,22 @@ abstract final class AppConfig {
   }
 
   /// A readable reason when API_BASE_URL is not a usable http(s) URL, else null.
-  static String? get configurationProblem {
-    final uri = Uri.tryParse(apiBaseUrl);
+  static String? get configurationProblem =>
+      configurationProblemFor(apiBaseUrl, Flavor.current);
+
+  /// [configurationProblem] for any address and flavor (pure, for tests).
+  /// Staging and prod talk to a public server, so they need HTTPS (their
+  /// Android builds refuse plain HTTP anyway).
+  static String? configurationProblemFor(String url, Flavor flavor) {
+    final uri = Uri.tryParse(url);
     if (uri == null ||
         !(uri.isScheme('http') || uri.isScheme('https')) ||
         uri.host.isEmpty) {
-      return 'API_BASE_URL "$apiBaseUrl" is not a valid http(s) address.';
+      return 'API_BASE_URL "$url" is not a valid http(s) address.';
+    }
+    if (!flavor.isDev && !uri.isScheme('https')) {
+      return 'API_BASE_URL "$url" must use https in the ${flavor.name} '
+          'build. Build with --dart-define-from-file=config/${flavor.name}.json.';
     }
     return null;
   }
